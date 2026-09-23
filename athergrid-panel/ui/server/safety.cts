@@ -77,7 +77,9 @@ export function needsSafetyBackup(method: string, route: string, body: any = {})
   return /^\/api\/files\/(save|delete|create|move|upload|copy)$/.test(route)
     || /^\/api\/(plugins|mods)\//.test(route) && !route.endsWith("/sync-index")
     || /^\/api\/plugin-configs\/(save|fields|file)$/.test(route)
-    || /^\/api\/(config|ports(?:\/[^/]+)?|worlds\/(set-active|reset-dimension|create)|players\/action|modrinth\/install|backups\/restore|server\/(hardware|domain))$/.test(route)
+    // Hardware only changes the systemd unit; its handler keeps the original
+    // unit for rollback. Archiving the whole world makes this save take minutes.
+    || /^\/api\/(config|ports(?:\/[^/]+)?|worlds\/(set-active|reset-dimension|create)|players\/action|modrinth\/install|backups\/restore|server\/domain)$/.test(route)
     || method === "DELETE" && /^\/api\/servers\/[^/]+$/.test(route)
     || route === "/api/v2/identity";
 }

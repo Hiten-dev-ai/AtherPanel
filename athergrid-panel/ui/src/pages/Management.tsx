@@ -663,6 +663,8 @@ function Hardware() {
     </>
   );
 }
+const formatAllocationRam = (mb: number) =>
+  mb >= 1024 ? `${Number((mb / 1024).toFixed(2))} GB` : `${mb} MB`;
 function HardwareForm({ initial: d }: { initial: HardwareData }) {
   const [threads, setThreads] = useState(d.threads),
     [minMb, setMin] = useState(d.currentMinMb),
@@ -706,20 +708,26 @@ function HardwareForm({ initial: d }: { initial: HardwareData }) {
             {
               name: "Starting RAM",
               value: minMb,
-              change: setMin,
+              change: (next: number) => {
+                setMin(next);
+                setMax((current) => Math.max(current, next));
+              },
               min: 512,
               max: d.maxAllowedMb,
               step: 256,
-              format: ram,
+              format: formatAllocationRam,
             },
             {
               name: "Maximum RAM",
               value: maxMb,
-              change: setMax,
+              change: (next: number) => {
+                setMax(next);
+                setMin((current) => Math.min(current, next));
+              },
               min: 512,
               max: d.maxAllowedMb,
               step: 256,
-              format: ram,
+              format: formatAllocationRam,
             },
           ].map((f) => (
             <div className="allocation-control" key={f.name}>
@@ -742,15 +750,16 @@ function HardwareForm({ initial: d }: { initial: HardwareData }) {
               </div>
             </div>
           ))}
-          {minMb > maxMb && (
-            <ErrorBox error="Starting RAM cannot exceed maximum RAM." />
-          )}
+          <small className="muted">
+            Starting RAM cannot exceed maximum RAM; the paired slider adjusts
+            automatically.
+          </small>
           <div className="settings-save">
             <Button
               kind="primary"
               type="submit"
               busy={busy}
-              disabled={!dirty || minMb > maxMb || d.maxAllowedMb < 512}
+              disabled={!dirty || d.maxAllowedMb < 512}
             >
               <Save size={15} />
               Save allocation

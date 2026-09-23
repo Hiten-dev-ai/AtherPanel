@@ -37,7 +37,7 @@ Current sidebar pages are Dashboard, Console, Server settings, Resources, Files,
 | Logs and downloads | `Logs` in [pages/Management.tsx](../../athergrid-panel/ui/src/pages/Management.tsx) | `/api/server/logs*`; backend `hardware-logs.js` |
 | Players, whitelist, bans, inventory | `Players`, `Inventory` in [Management.tsx](../../athergrid-panel/ui/src/pages/Management.tsx) | `/api/players*`, `/api/v2/players/known` |
 | Backups and worlds | `Backups`, `Worlds` in [Management.tsx](../../athergrid-panel/ui/src/pages/Management.tsx) | `/api/backups*`, `/api/worlds*`; combined under `#worlds` |
-| CPU/RAM settings, ports, server properties | `Hardware`, `HardwareForm`, `Ports`, `Properties`, `PropertiesForm` in [Management.tsx](../../athergrid-panel/ui/src/pages/Management.tsx) | `/api/server/hardware`, `/api/ports*`, `/api/config` |
+| CPU/RAM settings, ports, server properties | `Hardware`, `HardwareForm`, `Ports`, `Properties`, `PropertiesForm` in [Management.tsx](../../athergrid-panel/ui/src/pages/Management.tsx) | `/api/server/hardware`, `/api/ports*`, `/api/config`; starting RAM cannot exceed maximum RAM, and slider values show exact 256 MB steps |
 | Account, password, preferences, theme, users, notifications | [pages/Settings.tsx](../../athergrid-panel/ui/src/pages/Settings.tsx) | `/api/account`, `/api/users*`, `/api/push/*` |
 | SMTP setup and verification | [pages/EmailSettings.tsx](../../athergrid-panel/ui/src/pages/EmailSettings.tsx) | `/api/v2/email-settings*`; rendered by `Settings` |
 | Gemini settings and verification | [pages/AISettings.tsx](../../athergrid-panel/ui/src/pages/AISettings.tsx) | `/api/v2/ai-settings*`; rendered by `Settings` |

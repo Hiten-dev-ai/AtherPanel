@@ -1980,7 +1980,10 @@ code {
 }
 .allocation-control input {
   flex-basis: 100%;
+  width: 100%;
   min-height: 20px;
+  accent-color: var(--accent);
+  cursor: pointer;
 }
 .range-labels {
   display: flex;

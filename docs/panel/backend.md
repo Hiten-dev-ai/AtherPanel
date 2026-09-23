@@ -74,7 +74,7 @@ The older creation/update/power implementations remain in this file, but their o
 
 ## Mutation and download guarantees
 
-`registerSafety` runs before API mutations. File edits, extension changes, configuration, ports, world changes, player actions, restore, hardware/domain changes, identity edits, server deletion, and non-read-only console commands require a verified snapshot. Power and software jobs acquire the same per-server gate explicitly. Manual backups share the gate. A failed snapshot prevents the requested mutation. See [backup contents and recovery](../changes/2026-09-22-panel-reliability.md#safety-backups-and-recovery).
+`registerSafety` runs before API mutations. File edits, extension changes, configuration, ports, world changes, player actions, restore, domain changes, identity edits, server deletion, and non-read-only console commands require a verified snapshot. Hardware allocation edits only change the systemd unit: `hardware-logs.js` saves its original contents for rollback and skips the expensive world archive. Power and software jobs acquire the same per-server gate explicitly. Manual backups share the gate. A failed snapshot prevents the requested mutation. See [backup contents and recovery](../changes/2026-09-22-panel-reliability.md#safety-backups-and-recovery).
 
 Routine graceful start/stop/restart holds the gate but does not archive the server. Already-satisfied start/stop requests complete without a redundant systemctl command. The queue reports waiting/starting/stopping/restarting phases; command failure is preserved in job history. Software replacement and other risky mutations still require their verified snapshots. See [power delay diagnosis](../changes/2026-09-22-panel-refinement.md#power-queue).
 

@@ -62,4 +62,5 @@ test('Risky route families require backups; read-only requests and index refresh
   assert.equal(needsSafetyBackup('POST','/api/v2/console/command',{command:'list'}),false);
   assert.equal(needsSafetyBackup('GET','/api/files/read'),false);
   assert.equal(needsSafetyBackup('POST','/api/plugins/sync-index'),false);
+  assert.equal(needsSafetyBackup('POST','/api/server/hardware'),false);
 });
