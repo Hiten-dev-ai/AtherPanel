@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Marketplace">
+  <rect width="64" height="64" rx="14" fill="#162238"/>
+  <path d="m32 10 20 11v22L32 54 12 43V21z" fill="none" stroke="#65d6ad" stroke-width="4" stroke-linejoin="round"/>
+  <path d="m12 21 20 12 20-12M32 54V33" fill="none" stroke="#65d6ad" stroke-width="4" stroke-linejoin="round"/>
+</svg>

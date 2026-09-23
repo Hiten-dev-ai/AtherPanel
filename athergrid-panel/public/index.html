@@ -1,0 +1,3099 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AtherPanel</title>
+  <link rel="manifest" href="/manifest.json">
+  <meta name="theme-color" content="#0c1012">
+  <link rel="icon" href="/icons/athergrid.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" sizes="180x180" href="/icons/athergrid-180.png">
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/design.css">
+  <link rel="stylesheet" href="/workspace.css">
+  <link rel="stylesheet" href="/refinement.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+</head>
+<body class="server-selection">
+  <!-- Rich Minimalist Login Screen -->
+  <div id="login-overlay" class="login-overlay">
+    <div class="login-wrapper">
+      <div class="login-card">
+        <div class="login-header">
+          <div class="brand-symbol">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="m21 16-9 5-9-5V8l9-5 9 5v8z"/>
+              <path d="M3.27 6.96 12 12.01l8.73-5.05"/>
+              <path d="M12 22.08V12"/>
+            </svg>
+          </div>
+          <h2>AtherPanel</h2>
+        </div>
+
+        <form id="login-form">
+          <div class="form-group">
+            <label for="username">Username</label>
+            <div class="input-field input-with-icon">
+              <svg class="input-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/>
+                <circle cx="12" cy="7" r="4"/>
+              </svg>
+              <input type="text" id="username" placeholder="Username" required autocomplete="username" autofocus>
+            </div>
+          </div>
+          <div class="form-group">
+            <label for="password">Password</label>
+            <div class="input-field password-field input-with-icon">
+              <svg class="input-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <rect width="18" height="11" x="3" y="11" rx="2" ry="2"/>
+                <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+              </svg>
+              <input type="password" id="password" placeholder="Password" required autocomplete="current-password">
+              <button type="button" id="toggle-pwd-btn" class="icon-btn-inline" title="Toggle password visibility" aria-label="Toggle password visibility">
+                <svg id="eye-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/>
+                  <circle cx="12" cy="12" r="3"/>
+                </svg>
+              </button>
+            </div>
+          </div>
+          <div class="form-options">
+            <label class="checkbox-label">
+              <input type="checkbox" id="remember-me" checked>
+              <span>Keep session active for 7 days</span>
+            </label>
+          </div>
+          <div id="login-error" class="login-alert hidden"></div>
+          <button type="submit" class="btn-primary btn-block btn-login" id="login-btn">
+            Sign In
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main Layout -->
+  <div id="app" class="app-layout hidden">
+    <!-- Backdrop for mobile sidebar drawer -->
+    <div id="sidebar-backdrop" class="sidebar-backdrop"></div>
+
+    <!-- Sidebar Navigation -->
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-brand">
+        <div class="brand-item">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="brand-icon">
+            <path d="m21 16-9 5-9-5V8l9-5 9 5v8z"/>
+            <path d="M3.27 6.96 12 12.01l8.73-5.05"/>
+            <path d="M12 22.08V12"/>
+          </svg>
+          <span class="brand-text">AtherPanel</span>
+        </div>
+        <button id="mobile-sidebar-close" class="mobile-sidebar-close" aria-label="Close menu">&times;</button>
+      </div>
+
+      <nav class="sidebar-menu">
+        <button class="nav-btn hidden" data-tab="tab-servers" aria-hidden="true" tabindex="-1">Servers</button>
+        <button class="nav-btn" data-tab="tab-logs"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg><span>Logs</span></button>
+        <button class="nav-btn" data-tab="tab-hardware">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="2" y="2" width="20" height="8" rx="2" ry="2"/>
+            <rect x="2" y="14" width="20" height="8" rx="2" ry="2"/>
+            <line x1="6" y1="6" x2="6.01" y2="6"/>
+            <line x1="6" y1="18" x2="6.01" y2="18"/>
+          </svg>
+          <span>Hardware</span>
+        </button>
+        <button class="nav-btn" data-tab="tab-dashboard">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect width="7" height="9" x="3" y="3" rx="1"/>
+            <rect width="7" height="5" x="14" y="3" rx="1"/>
+            <rect width="7" height="9" x="14" y="12" rx="1"/>
+            <rect width="7" height="5" x="3" y="16" rx="1"/>
+          </svg>
+          <span>Dashboard</span>
+        </button>
+        <button class="nav-btn" data-tab="tab-console">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="4 17 10 11 4 5"/>
+            <line x1="12" x2="20" y1="19" y2="19"/>
+          </svg>
+          <span>Console</span>
+        </button>
+        <button class="nav-btn" data-tab="tab-files">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/>
+          </svg>
+          <span>Files</span>
+        </button>
+        <button class="nav-btn" data-tab="tab-players">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/>
+            <circle cx="9" cy="7" r="4"/>
+            <path d="M22 21v-2a4 4 0 0 0-3-3.87"/>
+            <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+          </svg>
+          <span>Players</span>
+        </button>
+        <button class="nav-btn" data-tab="tab-ports">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect width="18" height="12" x="3" y="6" rx="2"/>
+            <line x1="7" x2="7" y1="12" y2="12"/>
+            <line x1="12" x2="12" y1="12" y2="12"/>
+            <line x1="17" x2="17" y1="12" y2="12"/>
+          </svg>
+          <span>Network & Ports</span>
+        </button>
+        <button class="nav-btn" data-tab="tab-worlds">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="10"/>
+            <line x1="2" x2="22" y1="12" y2="12"/>
+            <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>
+          </svg>
+          <span>Worlds</span>
+        </button>
+        <button class="nav-btn" data-tab="tab-software">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect width="16" height="16" x="4" y="4" rx="2"/>
+            <rect width="6" height="6" x="9" y="9" rx="1"/>
+            <line x1="9" x2="9" y1="1" y2="4"/>
+            <line x1="15" x2="15" y1="1" y2="4"/>
+            <line x1="9" x2="9" y1="20" y2="23"/>
+            <line x1="15" x2="15" y1="20" y2="23"/>
+            <line x1="20" x2="23" y1="9" y2="9"/>
+            <line x1="20" x2="23" y1="14" y2="14"/>
+            <line x1="1" x2="4" y1="9" y2="9"/>
+            <line x1="1" x2="4" y1="14" y2="14"/>
+          </svg>
+          <span>Server Software</span>
+        </button>
+        <button class="nav-btn" data-tab="tab-plugins">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="m7.5 4.27 9 5.15"/>
+            <path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/>
+            <path d="m3.3 7 8.7 5 8.7-5"/>
+            <path d="M12 22V12"/>
+          </svg>
+          <span id="nav-plugins-text">Plugins / Mods</span>
+        </button>
+        <button class="nav-btn" data-tab="tab-plugin-configs">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="4" x2="20" y1="21" y2="21"/>
+            <line x1="4" x2="20" y1="3" y2="3"/>
+            <line x1="4" x2="20" y1="12" y2="12"/>
+            <line x1="8" x2="8" y1="8" y2="16"/>
+            <line x1="16" x2="16" y1="8" y2="16"/>
+          </svg>
+          <span>Plugin Settings</span>
+        </button>
+        <button class="nav-btn" data-tab="tab-backups">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 2v10"/>
+            <path d="m17 7-5-5-5 5"/>
+            <rect width="20" height="8" x="2" y="14" rx="2"/>
+            <line x1="6" x2="6.01" y1="18" y2="18"/>
+            <line x1="10" x2="10.01" y1="18" y2="18"/>
+          </svg>
+          <span>Backups</span>
+        </button>
+        <button class="nav-btn" data-tab="tab-properties">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="3"/>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+          </svg>
+          <span>Server Properties</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <button class="push-status-btn" id="btn-push-toggle" title="Toggle push notifications">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/>
+            <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>
+          </svg>
+          <span id="push-label">Notifications</span>
+        </button>
+
+        <div class="user-row">
+          <div class="user-meta">
+            <span class="user-name" id="user-display">User</span>
+            <span class="user-status">Online</span>
+          </div>
+          <button class="btn-logout" id="btn-logout" title="Sign Out">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+              <polyline points="16 17 21 12 16 7"/>
+              <line x1="21" x2="9" y1="12" y2="12"/>
+            </svg>
+            <span>Log out</span>
+          </button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <div class="workspace">
+      <!-- Topbar -->
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="mobile-toggle" id="mobile-sidebar-toggle">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="4" x2="20" y1="12" y2="12"/>
+              <line x1="4" x2="20" y1="6" y2="6"/>
+              <line x1="4" x2="20" y1="18" y2="18"/>
+            </svg>
+          </button>
+          <div class="server-switcher-container" id="server-switcher-container">
+            <button class="server-switcher-btn" id="server-switcher-btn" title="Back to all servers" aria-label="Back to all servers">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="2" y="2" width="20" height="8" rx="2" ry="2"/>
+                <rect x="2" y="14" width="20" height="8" rx="2" ry="2"/>
+                <line x1="6" y1="6" x2="6.01" y2="6"/>
+                <line x1="6" y1="18" x2="6.01" y2="18"/>
+              </svg>
+              <span aria-hidden="true">←</span><span>All servers</span><span id="active-server-name" class="hidden">Survival Main</span>
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="switcher-arrow">
+                <polyline points="6 9 12 15 18 9"/>
+              </svg>
+            </button>
+            <div class="server-switcher-dropdown hidden" id="server-switcher-dropdown"></div>
+          </div>
+          <div class="host-badge" id="copy-host-btn" title="Click to copy server IP">
+            <span class="host-label">HOST</span>
+            <span class="host-value" id="server-host">play.athergrid.dev</span>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="copy-svg">
+              <rect width="14" height="14" x="8" y="8" rx="2" ry="2"/>
+              <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>
+            </svg>
+          </div>
+        </div>
+
+        <div class="topbar-right">
+          <div class="status-indicator online" id="top-status-pill">
+            <span class="indicator-dot"></span>
+            <span id="top-status-text">ONLINE</span>
+          </div>
+
+          <div class="control-actions">
+            <button class="btn-ctrl btn-restart" id="btn-restart" title="Restart Server">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
+                <path d="M3 3v5h5"/>
+                <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/>
+                <path d="M16 21h5v-5"/>
+              </svg>
+              <span>Restart</span>
+            </button>
+            <button class="btn-ctrl btn-stop" id="btn-stop" title="Stop Server">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect width="16" height="16" x="4" y="4" rx="2"/>
+              </svg>
+              <span>Stop</span>
+            </button>
+            <button class="btn-ctrl btn-start hidden" id="btn-start" title="Start Server">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polygon points="6 3 20 12 6 21 6 3"/>
+              </svg>
+              <span>Start</span>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <!-- Main Content Scroll Area -->
+      <main class="content-scroll">
+        <!-- 0. SERVERS HUB (First Page) -->
+        <section id="tab-servers" class="tab-pane active">
+          <div class="page-header flex-between mb-4">
+            <div>
+              <div class="page-title-row">
+                <h1 class="page-title-lg">Your servers</h1>
+                <span class="code-tag" id="servers-count-badge">1 Server</span>
+              </div>
+              <p class="page-subtitle">Instance manager with automated Name.com DNS orchestration</p>
+            </div>
+            <div class="header-actions-group">
+              <button class="btn-primary-sm" id="btn-open-create-server">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <line x1="12" y1="5" x2="12" y2="19"/>
+                  <line x1="5" y1="12" x2="19" y2="12"/>
+                </svg>
+                <span>New server</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="servers-grid" id="servers-list-grid">
+            <div class="empty-state">Loading servers...</div>
+          </div>
+        </section>
+
+        <!-- 1. DASHBOARD -->
+        <section id="tab-dashboard" class="tab-pane">
+          <!-- Server Hero Status Banner -->
+          <div class="server-hero-banner mb-4">
+            <div class="hero-left">
+              <div class="hero-beacon-wrap">
+                <div class="hero-beacon online" id="hero-beacon">
+                  <div class="beacon-core"></div>
+                  <div class="beacon-ring"></div>
+                </div>
+              </div>
+              <div class="hero-info">
+                <div class="hero-title-row">
+                  <h1 class="hero-title">AtherGrid Survival Realm</h1>
+                  <span class="hero-engine-badge">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+                    <span class="hero-engine-label">Paper 26.2</span>
+                  </span>
+                  <span class="hero-status-pill online" id="hero-status-pill">
+                    <span class="hero-pill-dot"></span>
+                    <span id="hero-status-text">ONLINE</span>
+                  </span>
+                </div>
+                <div class="hero-subtext">
+                  <span>Java 25 &middot; Active World: <code class="hero-world-code">world</code> &middot; Uptime: <strong id="hero-uptime">Active</strong></span>
+                </div>
+                <div class="hero-connect-row">
+                  <div class="hero-ip-chip" id="hero-copy-ip" title="Click to copy server IP address">
+                    <span class="chip-dot"></span>
+                    <span class="chip-ip">play.athergrid.dev</span>
+                    <span class="chip-port">:25566</span>
+                    <svg class="chip-copy-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <rect width="14" height="14" x="8" y="8" rx="2" ry="2"/>
+                      <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>
+                    </svg>
+                  </div>
+                  <span class="hero-voice-chip hidden" id="hero-voice-chip">
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>
+                    <span id="hero-voice-label">Voice: 24454 UDP</span>
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <div class="hero-actions">
+              <button class="btn-hero btn-hero-start hidden" id="hero-btn-start">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="6 3 20 12 6 21 6 3"/></svg>
+                <span>Start Server</span>
+              </button>
+              <button class="btn-hero btn-hero-restart" id="hero-btn-restart">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 21h5v-5"/></svg>
+                <span>Restart</span>
+              </button>
+              <button class="btn-hero btn-hero-stop" id="hero-btn-stop">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="16" height="16" x="4" y="4" rx="2"/></svg>
+                <span>Stop</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Real-Time Metrics & Gauges Grid (5 Cards) -->
+          <div class="hero-metrics-grid mb-4">
+            <!-- 1. CPU -->
+            <div class="metric-card">
+              <div class="metric-card-top">
+                <span class="metric-tag">PROCESSOR LOAD</span>
+                <span class="metric-badge" id="cpu-health-badge">Normal</span>
+              </div>
+              <div class="metric-num-row">
+                <div class="metric-val" id="val-cpu">0.0%</div>
+                <div class="metric-meta" id="val-pid-text">PID: active</div>
+              </div>
+              <div class="meter-bar">
+                <div class="meter-fill" id="cpu-bar" style="width: 0%;"></div>
+              </div>
+              <div class="metric-footer-text">Single-core thread capacity</div>
+            </div>
+
+            <!-- 2. RAM -->
+            <div class="metric-card">
+              <div class="metric-card-top">
+                <span class="metric-tag">VPS MEMORY USED</span>
+                <span class="metric-badge" id="ram-health-badge">Healthy</span>
+              </div>
+              <div class="metric-num-row">
+                <div class="metric-val" id="val-ram">0 / 0 MB</div>
+                <div class="metric-meta" id="val-ram-pct">0%</div>
+              </div>
+              <div class="meter-bar">
+                <div class="meter-fill meter-fill-ram" id="ram-bar" style="width: 0%;"></div>
+              </div>
+              <div class="metric-footer-text" id="ram-allocation-footer">Memory allocation loading...</div>
+            </div>
+
+            <!-- 3. TPS -->
+            <div class="metric-card">
+              <div class="metric-card-top">
+                <span class="metric-tag">TICK RATE (TPS)</span>
+                <span class="metric-badge badge-success">Optimal</span>
+              </div>
+              <div class="metric-num-row">
+                <div class="metric-val text-success" id="val-tps">—</div>
+                <div class="metric-meta">Live server data</div>
+              </div>
+              <div class="meter-bar">
+                <div class="meter-fill meter-fill-tps" style="width: 100%;"></div>
+              </div>
+              <div class="metric-footer-text">Target 20.0 ticks / second</div>
+            </div>
+
+            <!-- 4. PLAYERS -->
+            <div class="metric-card">
+              <div class="metric-card-top">
+                <span class="metric-tag">PLAYERS ONLINE</span>
+                  <span class="metric-badge" id="val-players-badge">—</span>
+              </div>
+              <div class="metric-num-row">
+                <div class="metric-val" id="val-players">—</div>
+                <div class="metric-meta">Live server data</div>
+              </div>
+              <div class="hero-players-avatar-row" id="hero-players-avatars">
+                <span class="no-players-text">No active players online</span>
+              </div>
+              <div class="metric-footer-action">
+                <button class="link-btn" onclick="navigateToTab('tab-players')">View Players &amp; Whitelist &rarr;</button>
+              </div>
+            </div>
+
+            <!-- 5. STORAGE & WORLD -->
+            <div class="metric-card">
+              <div class="metric-card-top">
+                <span class="metric-tag">WORLD FOOTPRINT</span>
+                <span class="metric-badge">SSD</span>
+              </div>
+              <div class="metric-num-row">
+                <div class="metric-val" id="val-world-size">—</div>
+                <div class="metric-meta">Loading dimensions</div>
+              </div>
+              <div class="dimension-mini-bars">
+                <span class="dim-pill" title="Overworld">Overworld —</span>
+                <span class="dim-pill" title="The Nether">Nether —</span>
+                <span class="dim-pill" title="The End">End —</span>
+              </div>
+              <div class="metric-footer-action">
+                <button class="link-btn" onclick="navigateToTab('tab-worlds')">Manage Dimensions &rarr;</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Quick Actions Dock & System Overview -->
+          <div class="cards-grid">
+            <div class="content-card">
+              <div class="card-title-row">
+                <h3>Shortcuts</h3>
+              </div>
+              <p class="card-desc">Instant routine execution and direct panel navigation.</p>
+              <div class="quick-dock-grid">
+                <button class="dock-card" id="btn-dock-backup" onclick="triggerBackup()">
+                  <div class="dock-icon-wrap icon-blue">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v10"/><path d="m17 7-5-5-5 5"/><rect width="20" height="8" x="2" y="14" rx="2"/></svg>
+                  </div>
+                  <div class="dock-text">
+                    <strong id="dock-backup-btn-text">Take World Backup</strong>
+                    <span id="dock-backup-status">Safe snapshot with save-all</span>
+                  </div>
+                </button>
+
+                <button class="dock-card" onclick="navigateToTab('tab-console')">
+                  <div class="dock-icon-wrap icon-purple">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="4 17 10 11 4 5"/><line x1="12" x2="20" y1="19" y2="19"/></svg>
+                  </div>
+                  <div class="dock-text">
+                    <strong>Live Terminal Console</strong>
+                    <span>RCON commands &amp; log streaming</span>
+                  </div>
+                </button>
+
+                <button class="dock-card" onclick="navigateToTab('tab-files')">
+                  <div class="dock-icon-wrap icon-amber">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg>
+                  </div>
+                  <div class="dock-text">
+                    <strong>Browse File Manager</strong>
+                    <span>Inspect server files &amp; configs</span>
+                  </div>
+                </button>
+
+                <button class="dock-card" onclick="navigateToTab('tab-plugins')">
+                  <div class="dock-icon-wrap icon-emerald">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m7.5 4.27 9 5.15"/><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/></svg>
+                  </div>
+                  <div class="dock-text">
+                    <strong id="dock-plugins-title">Plugin Marketplace</strong>
+                    <span id="dock-plugins-sub">Direct Modrinth discovery</span>
+                  </div>
+                </button>
+              </div>
+            </div>
+
+            <div class="content-card">
+              <div class="card-title-row">
+                <h3>Networking &amp; Environment</h3>
+                <span class="tag-clean text-success">Verified</span>
+              </div>
+              <p class="card-desc">Production hosting topology and DNS records.</p>
+              <div class="key-val-list">
+                <div class="kv-item">
+                  <span class="kv-k">Public Domain</span>
+                  <span class="kv-v"><code id="network-public-domain">play.athergrid.dev</code></span>
+                </div>
+                <div class="kv-item">
+                  <span class="kv-k">SRV Record</span>
+                  <span class="kv-v"><code id="network-srv-record">_minecraft._tcp.play.athergrid.dev &rarr; 25566</code></span>
+                </div>
+                <div class="kv-item">
+                  <span class="kv-k">Simple Voice Chat</span>
+                  <span class="kv-v"><code>24454 UDP (Configured)</code></span>
+                </div>
+                <div class="kv-item">
+                  <span class="kv-k">RCON Administration</span>
+                  <span class="kv-v"><code id="network-rcon-endpoint">127.0.0.1:25575 (Loopback Secured)</code></span>
+                </div>
+                <div class="kv-item">
+                  <span class="kv-k">Java Runtime</span>
+                  <span class="kv-v"><code>OpenJDK 25.0.2 / Aikar G1GC</code></span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 2. CONSOLE -->
+        <section id="tab-console" class="tab-pane">
+          <div class="page-header flex-between">
+            <div>
+              <div class="page-title-row">
+                <h1>Console</h1>
+                <span class="status-indicator online console-stream-pill" id="console-stream-status">
+                  <span class="indicator-dot"></span>
+                  <span id="console-stream-text">STREAMING</span>
+                </span>
+                <span class="code-tag" id="console-line-count">0 lines</span>
+              </div>
+              <p>Real-time RCON interactive terminal &amp; server logs</p>
+            </div>
+            <div class="header-actions">
+              <button class="btn-secondary-sm" id="btn-download-logs" title="Export console buffer to a .log file">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                <span>Export Logs</span>
+              </button>
+              
+              <button class="btn-secondary-sm" id="clear-console-btn" title="Clear console buffer">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+                <span>Clear</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="console-wrapper">
+            <!-- Console Controls Bar -->
+            <div class="console-top">
+              <div class="console-filters-left">
+                <div class="console-search-box">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                  <input type="text" id="console-filter-input" placeholder="Filter logs (regex or text)..." autocomplete="off">
+                  <button class="btn-clear-filter hidden" id="btn-clear-log-filter">&times;</button>
+                </div>
+                <div class="log-level-pills">
+                  <button class="level-pill active" data-level="all">All</button>
+                  <button class="level-pill pill-info" data-level="info">Info</button>
+                  <button class="level-pill pill-warn" data-level="warn">Warn</button>
+                  <button class="level-pill pill-error" data-level="error">Error</button>
+                </div>
+              </div>
+              <div class="console-actions">
+                <label class="clean-toggle" title="Keep terminal pinned to bottom">
+                  <input type="checkbox" id="autoscroll-chk" checked>
+                  <span>Auto-scroll</span>
+                </label>
+              </div>
+            </div>
+
+            <!-- Terminal Screen -->
+            <div class="console-feed" id="console-logs">
+              <div class="log-line info">Connecting to server log stream...</div>
+            </div>
+
+            <!-- Quick Command Chips Bar -->
+            <div class="console-shortcuts">
+              <span class="shortcuts-title">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+                Quick Actions:
+              </span>
+              <button class="chip-action" data-cmd="list" title="View connected players">/list</button>
+              <button class="chip-action" data-cmd="tps" title="View tick rate &amp; MSPT">/tps</button>
+              <button class="chip-action" data-cmd="save-all" title="Flush dirty chunks to SSD">/save-all</button>
+              <button class="chip-action" data-cmd="weather clear" title="Clear rain and storms">/weather clear</button>
+              <button class="chip-action" data-cmd="time set day" title="Set time to sunrise">/time set day</button>
+              <button class="chip-action" data-cmd="whitelist list" title="List whitelisted members">/whitelist list</button>
+              <button class="chip-action" data-cmd="spark tps" title="Spark TPS monitor">/spark tps</button>
+            </div>
+
+            <div id="command-picker" class="command-picker hidden"></div>
+            <!-- Command Input Form -->
+            <form id="console-form" class="console-input-row">
+              <div class="prompt-badge">
+                <span class="prompt-host">athergrid</span><span class="prompt-sep">:</span><span class="prompt-tail">&gt;</span>
+              </div>
+              <button type="button" id="command-picker-toggle" aria-label="Choose a command" aria-expanded="false">/</button><input type="text" id="console-input" placeholder="Type a command…" aria-label="Server command" autocomplete="off" spellcheck="false">
+              <button type="submit" class="btn-primary-sm" id="btn-send-cmd">
+                <span>Send</span>
+                <kbd class="kbd-hint">↵</kbd>
+              </button>
+            </form>
+          </div>
+        </section>
+
+
+        <section id="tab-hardware" class="tab-pane">
+          <div class="page-header"><h1>Hardware</h1><p>Give this server room to grow, within your VPS limits.</p></div>
+          <form id="hardware-form" class="content-card hardware-form">
+            <p id="hardware-capacity" role="status">Loading VPS limits…</p>
+            <label for="hardware-threads">CPU threads</label><input id="hardware-threads" type="number" min="1" step="1" required>
+            <p class="field-help">Limits CPU time and tells Java how many processors it may use. Threads are shared with the VPS.</p>
+            <label for="hardware-min">Starting RAM (MB)</label><input id="hardware-min" type="number" min="512" step="256" required>
+            <label for="hardware-max">Maximum RAM (MB)</label><input id="hardware-max" type="number" min="512" step="256" required>
+            <p class="field-help">A smaller starting heap avoids reserving unnecessary RAM. Java grows toward the maximum as players and plugins need it. Native memory uses additional RAM.</p>
+            <div class="hardware-actions"><button type="button" id="hardware-economy" class="btn-secondary-sm">Use low starting RAM</button><button type="submit" class="btn-primary-sm" disabled>Save for next start</button></div>
+            <p id="hardware-message" role="status"></p>
+          </form>
+        </section>
+        <section id="tab-logs" class="tab-pane">
+          <div class="page-header flex-between"><h1>Logs</h1><button id="logs-refresh" class="btn-secondary-sm">Refresh</button></div>
+          <div class="logs-toolbar"><label for="logs-file">Log file</label><select id="logs-file"></select><a id="logs-download" class="btn-secondary-sm hidden">Download</a><input id="logs-search" type="search" placeholder="Find in this log…" aria-label="Find in log"></div>
+          <p id="logs-message" role="status"></p><pre id="logs-content" tabindex="0" aria-label="Log contents">Select a log to read.</pre>
+        </section>
+
+        <!-- 3. FILE MANAGER -->
+        <section id="tab-files" class="tab-pane">
+          <div class="page-header flex-between">
+            <div>
+              <div class="page-title-row">
+                <h1>Files</h1>
+                <span class="code-tag" id="fm-item-count">0 items</span>
+              </div>
+              <p>Direct filesystem editor &amp; configuration manager</p>
+            </div>
+            <div class="header-actions">
+              <input type="file" id="fm-upload-input" style="display:none;" multiple>
+              <button class="btn-secondary-sm" id="btn-fm-upload" title="Upload files to the active directory">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                <span>Upload</span>
+              </button>
+              <button class="btn-secondary-sm" id="btn-fm-new-folder">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/><line x1="12" y1="10" x2="12" y2="16"/><line x1="9" y1="13" x2="15" y2="13"/></svg>
+                <span>+ Folder</span>
+              </button>
+              <button class="btn-primary-sm" id="btn-fm-new-file">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="11" x2="12" y2="17"/><line x1="9" y1="14" x2="15" y2="14"/></svg>
+                <span>+ File</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- File Manager Toolbar: Breadcrumbs + Search -->
+          <div class="fm-toolbar mb-3">
+            <div class="breadcrumbs-wrap">
+              <svg class="bc-home-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+              <div class="breadcrumbs-row" id="fm-breadcrumbs">
+                <span class="crumb-btn" onclick="loadFiles('')">minecraft-server</span>
+              </div>
+              <button class="btn-copy-path" id="btn-copy-fm-path" title="Copy current folder path">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
+              </button>
+            </div>
+
+            <div class="fm-search-wrap">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+              <input type="text" id="fm-search-input" placeholder="Search in this directory..." autocomplete="off">
+            </div>
+          </div>
+
+          <!-- Batch Actions Bar (Hidden until items selected) -->
+          <div class="fm-batch-bar hidden" id="fm-batch-bar">
+            <div class="batch-info">
+              <span id="fm-selected-count">0 items selected</span>
+            </div>
+            <div class="batch-actions">
+              <button class="btn-secondary-sm" id="btn-batch-move">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
+                <span>Move Selected</span>
+              </button>
+              <button class="btn-danger-sm" id="btn-batch-delete">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+                <span>Delete Selected</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="table-container">
+            <table class="minimal-table fm-table">
+              <thead>
+                <tr>
+                  <th style="width: 36px;"><input type="checkbox" id="fm-th-select-all" title="Select All"></th>
+                  <th style="width: 46%;">Name</th>
+                  <th style="width: 14%;">Size</th>
+                  <th style="width: 18%;">Modified</th>
+                  <th style="text-align: right; width: 22%;">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="fm-tbody">
+                <tr><td colspan="5" class="empty-state">Loading filesystem...</td></tr>
+              </tbody>
+            </table>
+            <div class="fm-table-footer" id="fm-table-footer">
+              <span id="fm-footer-stats">Loading directory statistics...</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- 4. PLAYERS & ACCESS -->
+        <section id="tab-players" class="tab-pane">
+          <!-- Page Header with Subtitle & Global Controls -->
+          <div class="page-header flex-between mb-4">
+            <div>
+              <div class="header-badge-row">
+                <span class="status-indicator-live pulse"></span>
+                <span class="header-pretitle">ACCESS CONTROL & SESSIONS</span>
+              </div>
+              <h1 class="page-title-lg">Players & Whitelist</h1>
+              <p class="page-subtitle">Live connected sessions, administrator privileges, whitelist enforcement, and ban enforcement</p>
+            </div>
+            <div class="header-actions-group">
+              <div class="whitelist-status-pill" id="wl-status-pill">
+                <span class="wl-status-dot" id="wl-status-dot"></span>
+                <span class="wl-status-label" id="wl-status-label">Whitelist: Checking...</span>
+              </div>
+              <button class="btn-secondary-sm" id="btn-toggle-whitelist" title="Toggle Whitelist On/Off">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+                </svg>
+                <span id="btn-toggle-whitelist-text">Toggle Whitelist</span>
+              </button>
+              <button class="btn-secondary-sm" id="btn-reload-whitelist" title="Reload Whitelist from disk">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
+                  <path d="M3 3v5h5"/>
+                  <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/>
+                  <path d="M16 21h5v-5"/>
+                </svg>
+                <span>Reload Whitelist</span>
+              </button>
+              <button class="btn-secondary-sm" id="refresh-players-btn" title="Refresh Player Data">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" id="refresh-players-icon">
+                  <path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/>
+                  <path d="M21 3v5h-5"/>
+                  <path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/>
+                  <path d="M8 21H3v-5"/>
+                </svg>
+                <span>Refresh</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- 4 Stats Cards Bar -->
+          <div class="players-stats-grid mb-4">
+            <div class="player-stat-card">
+              <div class="stat-card-icon stat-icon-online">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/>
+                  <circle cx="9" cy="7" r="4"/>
+                  <polyline points="16 11 18 13 22 9"/>
+                </svg>
+              </div>
+              <div class="stat-card-body">
+                <span class="stat-card-label">Online Sessions</span>
+                <div class="stat-card-val-row">
+                  <span class="stat-card-value" id="stat-online-val">—</span>
+                  <span class="stat-live-badge" id="stat-online-badge">ONLINE</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="player-stat-card">
+              <div class="stat-card-icon stat-icon-ops">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="m2 4 3 12h14l3-12-6 7-4-7-4 7-6-7zm3 16h14"/>
+                </svg>
+              </div>
+              <div class="stat-card-body">
+                <span class="stat-card-label">Server Operators</span>
+                <div class="stat-card-val-row">
+                  <span class="stat-card-value" id="stat-ops-val">0</span>
+                  <span class="stat-ops-badge">OP ADMINS</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="player-stat-card">
+              <div class="stat-card-icon stat-icon-wl">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+                  <path d="m9 12 2 2 4-4"/>
+                </svg>
+              </div>
+              <div class="stat-card-body">
+                <span class="stat-card-label">Whitelisted Users</span>
+                <div class="stat-card-val-row">
+                  <span class="stat-card-value" id="stat-wl-val">0</span>
+                  <span class="stat-wl-badge" id="stat-wl-status-badge">ACTIVE</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="player-stat-card">
+              <div class="stat-card-icon stat-icon-bans">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="12" cy="12" r="10"/>
+                  <line x1="4.93" x2="19.07" y1="4.93" y2="19.07"/>
+                </svg>
+              </div>
+              <div class="stat-card-body">
+                <span class="stat-card-label">Banned Players</span>
+                <div class="stat-card-val-row">
+                  <span class="stat-card-value" id="stat-bans-val">0</span>
+                  <span class="stat-bans-badge">ENFORCED</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Section 1: Active Online Sessions -->
+          <div class="content-card mb-4 players-panel-card">
+            <div class="card-header-flex">
+              <div class="card-header-title-group">
+                <div class="card-icon-bubble bubble-emerald">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/>
+                    <circle cx="9" cy="7" r="4"/>
+                  </svg>
+                </div>
+                <div>
+                  <h3 class="card-main-heading">Active Online Sessions</h3>
+                  <p class="card-sub-heading">Players currently connected to the server via PaperMC protocol</p>
+                </div>
+              </div>
+              <div class="card-header-meta">
+                <span class="badge-pill-cyan"><span id="online-count">0</span> Connected</span>
+              </div>
+            </div>
+
+            <div id="online-players-list" class="online-players-container">
+              <!-- Rendered dynamically -->
+            </div>
+          </div>
+
+          <!-- Section 2: Management Columns (Operators, Whitelist, Ban List) -->
+          <div class="players-columns-grid">
+            <!-- Col 1: Server Operators (OP) -->
+            <div class="content-card players-panel-card">
+              <div class="card-header-flex">
+                <div class="card-header-title-group">
+                  <div class="card-icon-bubble bubble-amber">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="m2 4 3 12h14l3-12-6 7-4-7-4 7-6-7zm3 16h14"/>
+                    </svg>
+                  </div>
+                  <div>
+                    <h3 class="card-main-heading">Server Operators</h3>
+                    <p class="card-sub-heading">Users with elevated permissions & command access</p>
+                  </div>
+                </div>
+                <span class="badge-pill-amber" id="ops-count-badge">0 OPs</span>
+              </div>
+
+              <div class="add-player-form-row">
+                <div class="input-with-icon">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="input-icon">
+                    <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/>
+                    <circle cx="12" cy="7" r="4"/>
+                  </svg>
+                  <input type="text" id="op-username-input" class="player-text-input" placeholder="Minecraft username...">
+                </div>
+                <button class="btn-primary-sm" id="btn-add-op">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M5 12h14"/>
+                    <path d="M12 5v14"/>
+                  </svg>
+                  <span>Grant OP</span>
+                </button>
+              </div>
+
+              <div class="list-search-bar">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="11" cy="11" r="8"/>
+                  <line x1="21" x2="16.65" y1="21" y2="16.65"/>
+                </svg>
+                <input type="text" id="op-search-input" placeholder="Filter operators...">
+              </div>
+
+              <div class="player-items-scrollable">
+                <ul id="ops-list" class="clean-list player-card-list">
+                  <li class="empty-state">Loading operators...</li>
+                </ul>
+              </div>
+            </div>
+
+            <!-- Col 2: Whitelist Management -->
+            <div class="content-card players-panel-card">
+              <div class="card-header-flex">
+                <div class="card-header-title-group">
+                  <div class="card-icon-bubble bubble-cyan">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+                    </svg>
+                  </div>
+                  <div>
+                    <h3 class="card-main-heading">Whitelist Access</h3>
+                    <p class="card-sub-heading">Approved players permitted when whitelist is active</p>
+                  </div>
+                </div>
+                <span class="badge-pill-cyan" id="wl-count-badge">0 Players</span>
+              </div>
+
+              <div class="add-player-form-row">
+                <div class="input-with-icon">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="input-icon">
+                    <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/>
+                    <circle cx="9" cy="7" r="4"/>
+                  </svg>
+                  <input type="text" id="wl-username-input" class="player-text-input" placeholder="Minecraft username...">
+                </div>
+                <button class="btn-primary-sm" id="btn-add-wl">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M5 12h14"/>
+                    <path d="M12 5v14"/>
+                  </svg>
+                  <span>Add User</span>
+                </button>
+              </div>
+
+              <div class="list-search-bar">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="11" cy="11" r="8"/>
+                  <line x1="21" x2="16.65" y1="21" y2="16.65"/>
+                </svg>
+                <input type="text" id="wl-search-input" placeholder="Filter whitelisted players...">
+              </div>
+
+              <div class="player-items-scrollable">
+                <ul id="wl-list" class="clean-list player-card-list">
+                  <li class="empty-state">Loading whitelist...</li>
+                </ul>
+              </div>
+            </div>
+
+            <!-- Col 3: Banned Players -->
+            <div class="content-card players-panel-card">
+              <div class="card-header-flex">
+                <div class="card-header-title-group">
+                  <div class="card-icon-bubble bubble-rose">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <circle cx="12" cy="12" r="10"/>
+                      <line x1="4.93" x2="19.07" y1="4.93" y2="19.07"/>
+                    </svg>
+                  </div>
+                  <div>
+                    <h3 class="card-main-heading">Banned Players</h3>
+                    <p class="card-sub-heading">Players blacklisted from joining the server</p>
+                  </div>
+                </div>
+                <span class="badge-pill-rose" id="bans-count-badge">0 Bans</span>
+              </div>
+
+              <div class="add-player-form-row">
+                <div class="input-with-icon">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="input-icon">
+                    <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/>
+                    <circle cx="9" cy="7" r="4"/>
+                  </svg>
+                  <input type="text" id="ban-username-input" class="player-text-input" placeholder="Username to ban...">
+                </div>
+                <button class="btn-danger-sm" id="btn-add-ban">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="12" r="10"/>
+                    <line x1="4.93" x2="19.07" y1="4.93" y2="19.07"/>
+                  </svg>
+                  <span>Ban</span>
+                </button>
+              </div>
+
+              <div class="list-search-bar">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="11" cy="11" r="8"/>
+                  <line x1="21" x2="16.65" y1="21" y2="16.65"/>
+                </svg>
+                <input type="text" id="ban-search-input" placeholder="Filter banned players...">
+              </div>
+
+              <div class="player-items-scrollable">
+                <ul id="bans-list" class="clean-list player-card-list">
+                  <li class="empty-state">No banned players.</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 5. PORTS & NETWORK -->
+        <section id="tab-ports" class="tab-pane">
+          <!-- Page Header -->
+          <div class="page-header flex-between mb-4">
+            <div>
+              <div class="header-badge-row">
+                <span class="status-indicator-live pulse"></span>
+                <span class="header-pretitle">INFRASTRUCTURE & ENDPOINTS</span>
+              </div>
+              <h1 class="page-title-lg">Network & Ports</h1>
+              <p class="page-subtitle">Manage allocated server ports, protocol bindings, listening status, and external reverse proxy endpoints</p>
+            </div>
+            <div class="header-actions-group">
+              <button class="btn-secondary-sm" id="btn-copy-main-host" onclick="copyServerAddress(event)">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <rect width="14" height="14" x="8" y="8" rx="2" ry="2"/>
+                  <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>
+                </svg>
+                <span id="main-host-label">Host: play.athergrid.dev</span>
+              </button>
+              <button class="btn-primary-sm" id="btn-open-add-port">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <line x1="12" x2="12" y1="5" y2="19"/>
+                  <line x1="5" x2="19" y1="12" y2="12"/>
+                </svg>
+                <span>Allocate Extra Port</span>
+              </button>
+              <button class="btn-secondary-sm" id="btn-refresh-ports" title="Refresh Port Status">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" id="refresh-ports-icon">
+                  <path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/>
+                  <path d="M21 3v5h-5"/>
+                  <path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/>
+                  <path d="M8 21H3v-5"/>
+                </svg>
+                <span>Refresh</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- 4 Stats Cards Bar -->
+          <div class="players-stats-grid mb-4">
+            <div class="player-stat-card">
+              <div class="stat-card-icon stat-icon-online">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <rect width="20" height="8" x="2" y="2" rx="2" ry="2"/>
+                  <rect width="20" height="8" x="2" y="14" rx="2" ry="2"/>
+                  <line x1="6" x2="6.01" y1="6" y2="6"/>
+                  <line x1="6" x2="6.01" y1="18" y2="18"/>
+                </svg>
+              </div>
+              <div class="stat-card-body">
+                <span class="stat-card-label">Primary Game Port</span>
+                <div class="stat-card-val-row">
+                  <span class="stat-card-value" id="stat-main-game-port">25566</span>
+                  <span class="stat-live-badge" id="stat-main-port-badge">TCP/UDP</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="player-stat-card">
+              <div class="stat-card-icon stat-icon-ops">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/>
+                  <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+                  <line x1="12" x2="12" y1="19" y2="22"/>
+                </svg>
+              </div>
+              <div class="stat-card-body">
+                <span class="stat-card-label">Voice Proximity Port</span>
+                <div class="stat-card-val-row">
+                  <span class="stat-card-value" id="stat-voice-port">—</span>
+                  <span class="stat-ops-badge">UDP VOICE</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="player-stat-card">
+              <div class="stat-card-icon stat-icon-wl">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="12" cy="12" r="10"/>
+                  <polyline points="12 6 12 12 16 14"/>
+                </svg>
+              </div>
+              <div class="stat-card-body">
+                <span class="stat-card-label">Allocated Endpoints</span>
+                <div class="stat-card-val-row">
+                  <span class="stat-card-value" id="stat-ports-count">—</span>
+                  <span class="stat-wl-badge active">BINDINGS</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="player-stat-card">
+              <div class="stat-card-icon stat-icon-bans">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M5 12h14"/>
+                  <path d="M12 5v14"/>
+                </svg>
+              </div>
+              <div class="stat-card-body">
+                <span class="stat-card-label">Custom Allocations</span>
+                <div class="stat-card-val-row">
+                  <span class="stat-card-value" id="stat-custom-ports-count">—</span>
+                  <span class="stat-bans-badge">ACTIVE</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Port Allocations Table Card -->
+          <div class="content-card mb-4 players-panel-card">
+            <div class="card-header-flex">
+              <div class="card-header-title-group">
+                <div class="card-icon-bubble bubble-cyan">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <rect width="20" height="8" x="2" y="2" rx="2" ry="2"/>
+                    <rect width="20" height="8" x="2" y="14" rx="2" ry="2"/>
+                    <line x1="6" x2="6.01" y1="6" y2="6"/>
+                    <line x1="6" x2="6.01" y1="18" y2="18"/>
+                  </svg>
+                </div>
+                <div>
+                  <h3 class="card-main-heading">Active Port Bindings & Services</h3>
+                  <p class="card-sub-heading">Configured network sockets listening on the host system</p>
+                </div>
+              </div>
+
+              <!-- Search Bar -->
+              <div class="list-search-bar" style="margin-bottom: 0; min-width: 260px;">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="11" cy="11" r="8"/>
+                  <line x1="21" x2="16.65" y1="21" y2="16.65"/>
+                </svg>
+                <input type="text" id="ports-search-input" placeholder="Search ports or services...">
+              </div>
+            </div>
+
+            <div class="table-container">
+              <table class="minimal-table ports-table">
+                <thead>
+                  <tr>
+                    <th>Port</th>
+                    <th>Protocol</th>
+                    <th>Service / Name</th>
+                    <th>Status</th>
+                    <th>Endpoint Copy</th>
+                    <th style="text-align: right;">Action</th>
+                  </tr>
+                </thead>
+                <tbody id="ports-tbody">
+                  <tr><td colspan="6" class="empty-state">Loading port allocations...</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- 6. WORLDS -->
+        <section id="tab-worlds" class="tab-pane">
+          <!-- Page Header -->
+          <div class="page-header flex-between mb-4">
+            <div>
+              <div class="header-badge-row">
+                <span class="status-indicator-live pulse"></span>
+                <span class="header-pretitle">MAPS, TERRAIN & REGIONS</span>
+              </div>
+              <h1 class="page-title-lg">World Management</h1>
+              <p class="page-subtitle">Inspect world storage footprint, switch active generation targets, or safely reset Nether and End dimensions</p>
+            </div>
+            <div class="header-actions-group">
+              <button class="btn-primary-sm" id="btn-open-new-world">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <line x1="12" x2="12" y1="5" y2="19"/>
+                  <line x1="5" x2="19" y1="12" y2="12"/>
+                </svg>
+                <span>Create World Folder</span>
+              </button>
+              <button class="btn-secondary-sm" id="btn-refresh-worlds" title="Refresh World Storage">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" id="refresh-worlds-icon">
+                  <path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/>
+                  <path d="M21 3v5h-5"/>
+                  <path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/>
+                  <path d="M8 21H3v-5"/>
+                </svg>
+                <span>Refresh</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- 4 Stats Cards Bar -->
+          <div class="players-stats-grid mb-4">
+            <div class="player-stat-card">
+              <div class="stat-card-icon stat-icon-online">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="12" cy="12" r="10"/>
+                  <path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/>
+                  <path d="M2 12h20"/>
+                </svg>
+              </div>
+              <div class="stat-card-body">
+                <span class="stat-card-label">Active World</span>
+                <div class="stat-card-val-row">
+                  <span class="stat-card-value" id="stat-active-world-name">world</span>
+                  <span class="stat-live-badge" id="stat-active-world-badge">ACTIVE</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="player-stat-card">
+              <div class="stat-card-icon stat-icon-ops">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/>
+                </svg>
+              </div>
+              <div class="stat-card-body">
+                <span class="stat-card-label">Total World Footprint</span>
+                <div class="stat-card-val-row">
+                  <span class="stat-card-value" id="stat-total-worlds-size">0 MB</span>
+                  <span class="stat-ops-badge">ON DISK</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="player-stat-card">
+              <div class="stat-card-icon stat-icon-wl">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <polygon points="12 2 2 7 12 12 22 7 12 2"/>
+                  <polyline points="2 17 12 22 22 17"/>
+                  <polyline points="2 12 12 17 22 12"/>
+                </svg>
+              </div>
+              <div class="stat-card-body">
+                <span class="stat-card-label">Dimensions Found</span>
+                <div class="stat-card-val-row">
+                  <span class="stat-card-value" id="stat-dims-count">3</span>
+                  <span class="stat-wl-badge active">ONLINE</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="player-stat-card">
+              <div class="stat-card-icon stat-icon-bans">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/>
+                  <line x1="12" x2="12" y1="9" y2="13"/>
+                  <line x1="12" x2="12.01" y1="17" y2="17"/>
+                </svg>
+              </div>
+              <div class="stat-card-body">
+                <span class="stat-card-label">Reset Protection</span>
+                <div class="stat-card-val-row">
+                  <span class="stat-card-value">ENABLED</span>
+                  <span class="stat-bans-badge">SAFE</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Worlds Container -->
+          <div class="worlds-grid" id="worlds-container">
+            <p class="empty-state">Loading worlds...</p>
+          </div>
+        </section>
+
+        <!-- 7. SERVER SOFTWARE -->
+        <!-- 7. SERVER SOFTWARE & ENGINES -->
+        <section id="tab-software" class="tab-pane">
+          <!-- Page Header -->
+          <div class="page-header flex-between mb-4">
+            <div>
+              <div class="header-badge-row">
+                <span class="status-indicator-live pulse"></span>
+                <span class="header-pretitle">ENGINE, CORE & RUNTIME</span>
+              </div>
+              <h1 class="page-title-lg">Software</h1>
+              <p class="page-subtitle">Manage builds, version updates, and upstream changelog for the active core</p>
+            </div>
+            <div class="header-actions-group">
+              <div class="whitelist-status-pill" id="sw-engine-pill">
+                <span class="wl-status-dot active"></span>
+                <span id="sw-engine-pill-text">Core: Paper 26.2</span>
+              </div>
+              <button class="btn-secondary-sm" id="btn-refresh-software" title="Check Upstream Builds">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" id="refresh-sw-icon">
+                  <path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/>
+                  <path d="M21 3v5h-5"/>
+                  <path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/>
+                  <path d="M8 21H3v-5"/>
+                </svg>
+                <span>Check Updates</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- 4 Stats Cards Bar -->
+          <div class="players-stats-grid mb-4">
+            <div class="player-stat-card">
+              <div class="stat-card-icon stat-icon-online">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>
+                </svg>
+              </div>
+              <div class="stat-card-body">
+                <span class="stat-card-label">Active Engine</span>
+                <div class="stat-card-val-row">
+                  <span class="stat-card-value" id="stat-sw-name">Paper</span>
+                  <span class="stat-live-badge" id="stat-sw-badge">STABLE</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="player-stat-card">
+              <div class="stat-card-icon stat-icon-ops">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <rect width="20" height="14" x="2" y="3" rx="2"/>
+                  <line x1="8" x2="16" y1="21" y2="21"/>
+                  <line x1="12" x2="12" y1="17" y2="21"/>
+                </svg>
+              </div>
+              <div class="stat-card-body">
+                <span class="stat-card-label">Minecraft Target</span>
+                <div class="stat-card-val-row">
+                  <span class="stat-card-value" id="stat-sw-version">26.2</span>
+                  <span class="stat-ops-badge">BUILD #119</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="player-stat-card">
+              <div class="stat-card-icon stat-icon-wl">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M18 8h1a4 4 0 0 1 0 8h-1"/>
+                  <path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z"/>
+                  <line x1="6" x2="6" y1="1" y2="4"/>
+                  <line x1="10" x2="10" y1="1" y2="4"/>
+                  <line x1="14" x2="14" y1="1" y2="4"/>
+                </svg>
+              </div>
+              <div class="stat-card-body">
+                <span class="stat-card-label">Java Runtime</span>
+                <div class="stat-card-val-row">
+                  <span class="stat-card-value">Java 25</span>
+                  <span class="stat-wl-badge active">OPENJDK</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="player-stat-card">
+              <div class="stat-card-icon stat-icon-bans">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>
+                </svg>
+              </div>
+              <div class="stat-card-body">
+                <span class="stat-card-label">JVM Tuning</span>
+                <div class="stat-card-val-row">
+                  <span class="stat-card-value">Aikar G1GC</span>
+                  <span class="stat-bans-badge">OPTIMIZED</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Current Software Status & Java Details Card -->
+          <div class="cards-grid mb-4">
+            <div class="content-card players-panel-card">
+              <div class="card-header-flex">
+                <div class="card-header-title-group">
+                  <div class="card-icon-bubble bubble-emerald">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <polyline points="20 6 9 17 4 12"/>
+                    </svg>
+                  </div>
+                  <div>
+                    <h3 class="card-main-heading">Active Server Core</h3>
+                    <p class="card-sub-heading">Currently installed server executable</p>
+                  </div>
+                </div>
+                <span class="badge-pill-cyan" id="sw-status-tag">Paper 26.2</span>
+              </div>
+
+              <div class="software-meta-box">
+                <div class="software-badge-row">
+                  <span class="stat-wl-badge active" id="sw-latest-tag">Checking upstream API...</span>
+                </div>
+                <p class="card-desc mt-3" id="sw-desc">Running high-performance PaperMC core with Aikar memory management flags and multi-core entity optimizations.</p>
+                <button class="btn-primary btn-block mt-3" id="btn-update-paper" disabled>
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                    <polyline points="7 10 12 15 17 10"/>
+                    <line x1="12" x2="12" y1="15" y2="3"/>
+                  </svg>
+                  <span>1-Click Update to Latest Build</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="content-card players-panel-card">
+              <div class="card-header-flex">
+                <div class="card-header-title-group">
+                  <div class="card-icon-bubble bubble-amber">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M18 8h1a4 4 0 0 1 0 8h-1"/>
+                      <path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z"/>
+                    </svg>
+                  </div>
+                  <div>
+                    <h3 class="card-main-heading">Java Runtime Environment</h3>
+                    <p class="card-sub-heading">Host JVM configuration & GC allocations</p>
+                  </div>
+                </div>
+                <span class="badge-pill-amber">Java 25</span>
+              </div>
+
+              <div class="key-val-list">
+                <div class="kv-item">
+                  <span class="kv-k">Java Version</span>
+                  <span class="kv-v" id="sw-java-ver">Java 25 (OpenJDK)</span>
+                </div>
+                <div class="kv-item">
+                  <span class="kv-k">Garbage Collector</span>
+                  <span class="kv-v">G1GC (Aikar Optimized)</span>
+                </div>
+                <div class="kv-item">
+                  <span class="kv-k">Heap Allocation</span>
+                  <span class="kv-v" id="sw-heap-allocation">Managed in Hardware</span>
+                </div>
+                <div class="kv-item">
+                  <span class="kv-k">Safety Backups</span>
+                  <span class="kv-v text-success">Automatic Pre-Switch Snapshot</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Version Manager for Current Active Core (No cross-engine switching) -->
+          <div class="content-card mb-4 players-panel-card">
+            <div class="card-header-flex">
+              <div class="card-header-title-group">
+                <div class="card-icon-bubble bubble-cyan">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>
+                  </svg>
+                </div>
+                <div>
+                  <h3 class="card-main-heading">Version Manager</h3>
+                  <p class="card-sub-heading">Upgrade or change versions for the active server core</p>
+                </div>
+              </div>
+            </div>
+
+            <div class="sw-version-control-row mt-3">
+              <div class="form-group" style="flex: 1; min-width: 200px; margin-bottom: 0;">
+                <label for="sw-version-selector">Target Minecraft Version</label>
+                <select id="sw-version-selector" class="select-field">
+                  <option value="26.2">26.2 (Latest)</option>
+                  <option value="1.21.3">1.21.3</option>
+                  <option value="1.21.1">1.21.1</option>
+                  <option value="1.20.6">1.20.6</option>
+                  <option value="1.20.4">1.20.4</option>
+                  <option value="1.20.2">1.20.2</option>
+                  <option value="1.20.1">1.20.1</option>
+                  <option value="1.19.4">1.19.4</option>
+                  <option value="1.18.2">1.18.2</option>
+                  <option value="1.16.5">1.16.5</option>
+                </select>
+              </div>
+              <button class="btn-primary-sm" id="btn-apply-version-change" style="height: 40px; align-self: flex-end;">
+                <span>Switch Version</span>
+              </button>
+            </div>
+
+            <div class="sw-snapshot-notice mt-3">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+              <span>Automatic Safety Snapshot: A compressed backup will be saved in <code>backups/</code> before changing versions.</span>
+            </div>
+          </div>
+
+          <!-- Changelog -->
+          <div class="content-card players-panel-card">
+            <div class="card-header-flex">
+              <div class="card-header-title-group">
+                <div class="card-icon-bubble bubble-rose">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="12" r="10"/>
+                    <polyline points="12 6 12 12 14 14"/>
+                  </svg>
+                </div>
+                <div>
+                  <h3 class="card-main-heading">Recent Build Changelog</h3>
+                  <p class="card-sub-heading">Upstream commits & release updates from engine developers</p>
+                </div>
+              </div>
+            </div>
+
+            <ul class="clean-list" id="sw-builds-list">
+              <li class="empty-state">Loading PaperMC changelog...</li>
+            </ul>
+          </div>
+        </section>
+
+        <!-- 8. PLUGINS & MODS -->
+        <section id="tab-plugins" class="tab-pane">
+          <div class="page-header flex-between mb-4">
+            <div>
+              <div class="header-badge-row">
+                <span class="status-indicator-live pulse"></span>
+                <span class="header-pretitle" id="ecosystem-pretitle">EXTENSIONS & ECOSYSTEM</span>
+              </div>
+              <h1 class="page-title-lg" id="plugins-page-title">Plugin & Mod Manager</h1>
+              <p class="page-subtitle" id="plugins-page-subtitle">Manage installed server extensions, toggle activation states, inspect file sizes, or discover and 1-click install from Modrinth</p>
+            </div>
+            <div class="header-actions-group">
+              
+              <button class="btn-secondary-sm" id="btn-refresh-plugins" title="Refresh Extension List">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/>
+                  <path d="M21 3v5h-5"/>
+                  <path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/>
+                  <path d="M8 21H3v-5"/>
+                </svg>
+                <span>Refresh</span>
+              </button>
+              <button class="btn-primary-sm" id="btn-open-install-plugin">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M12 5v14M5 12h14"/>
+                </svg>
+                <span id="btn-install-url-text">Install from URL</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- 4 Stats Cards Bar -->
+          <div class="players-stats-grid mb-4" id="ecosystem-stats-grid">
+            <div class="player-stat-card">
+              <div class="stat-card-icon stat-icon-online">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="m7.5 4.27 9 5.15"/>
+                  <path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/>
+                  <path d="m3.3 7 8.7 5 8.7-5"/>
+                  <path d="M12 22V12"/>
+                </svg>
+              </div>
+              <div class="stat-card-body">
+                <span class="stat-card-label" id="stat-lbl-total">Total Installed</span>
+                <div class="stat-card-val-row">
+                  <span class="stat-card-value" id="stat-plugins-total">0</span>
+                  <span class="stat-live-badge" id="stat-plugins-total-badge">JARS</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="player-stat-card">
+              <div class="stat-card-icon stat-icon-ops">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="20 6 9 17 4 12"/>
+                </svg>
+              </div>
+              <div class="stat-card-body">
+                <span class="stat-card-label" id="stat-lbl-active">Active & Loaded</span>
+                <div class="stat-card-val-row">
+                  <span class="stat-card-value" id="stat-plugins-enabled">0</span>
+                  <span class="stat-ops-badge">ONLINE</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="player-stat-card">
+              <div class="stat-card-icon stat-icon-bans">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="12" cy="12" r="10"/>
+                  <line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/>
+                </svg>
+              </div>
+              <div class="stat-card-body">
+                <span class="stat-card-label" id="stat-lbl-disabled">Disabled (.disabled)</span>
+                <div class="stat-card-val-row">
+                  <span class="stat-card-value" id="stat-plugins-disabled">0</span>
+                  <span class="stat-bans-badge">INACTIVE</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="player-stat-card">
+              <div class="stat-card-icon stat-icon-wl">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/>
+                </svg>
+              </div>
+              <div class="stat-card-body">
+                <span class="stat-card-label" id="stat-lbl-storage">Storage Footprint</span>
+                <div class="stat-card-val-row">
+                  <span class="stat-card-value" id="stat-plugins-size">0 MB</span>
+                  <span class="stat-wl-badge active">DISK</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Hybrid Core Segment Switcher (Active exclusively on Arclight) -->
+          <div class="ecosystem-segment-bar mb-4" id="hybrid-ecosystem-segment" style="display: none;">
+            <button class="segment-btn active" id="seg-btn-plugins" onclick="switchHybridSegment('plugins')">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m7.5 4.27 9 5.15"/><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg>
+              <span>Bukkit/Paper Plugins</span>
+            </button>
+            <button class="segment-btn" id="seg-btn-mods" onclick="switchHybridSegment('mods')">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>
+              <span>Forge/Fabric Mods</span>
+            </button>
+          </div>
+
+          <!-- PLUGINS ECOSYSTEM CONTAINER (Paper, Purpur, Folia, Arclight Plugins) -->
+          <div id="container-plugins-ecosystem">
+            <!-- Sub-Nav Tabs -->
+            <div class="sub-nav-tabs mb-4">
+              <button class="sub-tab-btn active" id="subtab-plugins-installed">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m7.5 4.27 9 5.15"/><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg>
+                <span>Installed Plugins</span>
+                <span class="tab-badge-counter" id="installed-plugins-count-badge">0</span>
+              </button>
+              <button class="sub-tab-btn" id="subtab-plugins-modrinth">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" x2="16.65" y1="21" y2="16.65"/></svg>
+                <span>Modrinth Plugin Marketplace</span>
+                <span class="tab-badge-discover">DISCOVER</span>
+              </button>
+            </div>
+
+            <!-- View 1: Installed Plugins -->
+            <div id="view-installed-plugins">
+              <div class="content-card players-panel-card">
+                <div class="card-header-flex">
+                  <div class="card-header-title-group">
+                    <div class="card-icon-bubble bubble-emerald">
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="m7.5 4.27 9 5.15"/>
+                        <path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/>
+                      </svg>
+                    </div>
+                    <div>
+                      <h3 class="card-main-heading">Installed Plugins</h3>
+                      <p class="card-sub-heading">Jar binaries located in <code>/plugins/</code> directory</p>
+                    </div>
+                  </div>
+                  <div class="search-filter-inline" style="display: flex; align-items: center; gap: 8px;">
+                    <div class="search-field-pill">
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" x2="16.65" y1="21" y2="16.65"/></svg>
+                      <input type="text" id="plugin-search-input" placeholder="Search installed plugins...">
+                    </div>
+                    <button type="button" class="btn-sync-index" id="btn-sync-plugins-index" onclick="syncPluginsIndex()" title="Verify SHA1 hashes and sync with Modrinth">
+                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21.5 2v6h-6M2.5 22v-6h6M2 11.5a10 10 0 0 1 18.8-4.3M22 12.5a10 10 0 0 1-18.8 4.2"/></svg>
+                      <span class="sync-text">Sync with Modrinth</span>
+                    </button>
+                  </div>
+                </div>
+
+                <div class="table-container mt-3">
+                  <table class="minimal-table">
+                    <thead>
+                      <tr>
+                        <th>Plugin / Package</th>
+                        <th>Filename</th>
+                        <th>File Size</th>
+                        <th>Status</th>
+                        <th style="text-align: right;">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody id="plugins-tbody">
+                      <tr><td colspan="5" class="empty-state">Loading plugins...</td></tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+
+            <!-- View 2: Modrinth Plugins Marketplace -->
+            <div id="view-modrinth-store" class="hidden">
+              <div class="content-card players-panel-card mb-4">
+                <div class="card-header-flex">
+                  <div class="card-header-title-group">
+                    <div class="card-icon-bubble bubble-cyan">
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="11" cy="11" r="8"/><line x1="21" x2="16.65" y1="21" y2="16.65"/>
+                      </svg>
+                    </div>
+                    <div>
+                      <h3 class="card-main-heading">Modrinth Plugin Marketplace</h3>
+                      <p class="card-sub-heading">Browse thousands of Bukkit/Paper plugins with direct 1-click installation to <code>/plugins/</code></p>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="modrinth-search-header-row mt-3 mb-3">
+                  <div class="search-filter-bar" style="flex: 1;">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" x2="16.65" y1="21" y2="16.65"/></svg>
+                    <input type="text" id="modrinth-search-input" placeholder="Search plugins (e.g. LuckPerms, Geyser, ViaVersion, Chunky, CoreProtect, GSit)...">
+                  </div>
+                  <div class="version-slider-box">
+                    <label class="switch-pill">
+                      <input type="checkbox" id="modrinth-version-toggle" checked>
+                      <span class="switch-pill-slider"></span>
+                    </label>
+                    <span class="switch-pill-label" id="modrinth-version-label">Current Version Only</span>
+                  </div>
+                </div>
+
+                <div class="modrinth-filter-chips mb-4" id="modrinth-category-chips">
+                  <button class="filter-chip active" data-query="">All Categories</button>
+                  <button class="filter-chip" data-query="administration">Administration</button>
+                  <button class="filter-chip" data-query="optimization">Optimization</button>
+                  <button class="filter-chip" data-query="chat voice">Chat & Voice</button>
+                  <button class="filter-chip" data-query="economy">Economy</button>
+                  <button class="filter-chip" data-query="world management">World Management</button>
+                  <button class="filter-chip" data-query="security">Security</button>
+                </div>
+
+                <div class="modrinth-grid" id="modrinth-results-grid">
+                  <div class="empty-state">Search Modrinth above or pick a category to discover and 1-click install plugins.</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- MODS ECOSYSTEM CONTAINER (Fabric, NeoForge, Arclight Mods) -->
+          <div id="container-mods-ecosystem" style="display: none;">
+            <!-- Sub-Nav Tabs for Mods -->
+            <div class="sub-nav-tabs mb-4">
+              <button class="sub-tab-btn active" id="subtab-mods-installed">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>
+                <span>Installed Mods</span>
+                <span class="tab-badge-counter" id="installed-mods-count-badge">0</span>
+              </button>
+              <button class="sub-tab-btn" id="subtab-mods-modrinth">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" x2="16.65" y1="21" y2="16.65"/></svg>
+                <span>Modrinth Mod Marketplace</span>
+                <span class="tab-badge-discover">DISCOVER</span>
+              </button>
+            </div>
+
+            <!-- View 1: Installed Mods -->
+            <div id="view-installed-mods">
+              <div class="content-card players-panel-card">
+                <div class="card-header-flex">
+                  <div class="card-header-title-group">
+                    <div class="card-icon-bubble bubble-cyan">
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/>
+                        <line x1="7" y1="7" x2="7.01" y2="7"/>
+                      </svg>
+                    </div>
+                    <div>
+                      <h3 class="card-main-heading">Installed Mods</h3>
+                      <p class="card-sub-heading">Jar binaries located in <code>/mods/</code> directory</p>
+                    </div>
+                  </div>
+                  <div class="search-filter-inline" style="display: flex; align-items: center; gap: 8px;">
+                    <div class="search-field-pill">
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" x2="16.65" y1="21" y2="16.65"/></svg>
+                      <input type="text" id="mod-search-input" placeholder="Search installed mods...">
+                    </div>
+                    <button type="button" class="btn-sync-index" id="btn-sync-mods-index" onclick="syncModsIndex()" title="Verify SHA1 hashes and sync with Modrinth">
+                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21.5 2v6h-6M2.5 22v-6h6M2 11.5a10 10 0 0 1 18.8-4.3M22 12.5a10 10 0 0 1-18.8 4.2"/></svg>
+                      <span class="sync-text">Sync with Modrinth</span>
+                    </button>
+                  </div>
+                </div>
+
+                <div class="table-container mt-3">
+                  <table class="minimal-table">
+                    <thead>
+                      <tr>
+                        <th>Mod / Package</th>
+                        <th>Filename</th>
+                        <th>File Size</th>
+                        <th>Status</th>
+                        <th style="text-align: right;">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody id="mods-tbody">
+                      <tr><td colspan="5" class="empty-state">Loading mods...</td></tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+
+            <!-- View 2: Modrinth Mods Marketplace -->
+            <div id="view-modrinth-mods-store" class="hidden">
+              <div class="content-card players-panel-card mb-4">
+                <div class="card-header-flex">
+                  <div class="card-header-title-group">
+                    <div class="card-icon-bubble bubble-purple">
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="11" cy="11" r="8"/><line x1="21" x2="16.65" y1="21" y2="16.65"/>
+                      </svg>
+                    </div>
+                    <div>
+                      <h3 class="card-main-heading">Modrinth Mod Marketplace</h3>
+                      <p class="card-sub-heading">Discover and 1-click install mods directly to <code>/mods/</code> with automatic loader filtering</p>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="modrinth-search-header-row mt-3 mb-3">
+                  <div class="search-filter-bar" style="flex: 1;">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" x2="16.65" y1="21" y2="16.65"/></svg>
+                    <input type="text" id="modrinth-mods-search-input" placeholder="Search mods (e.g. Sodium, Lithium, FerriteCore, Simple Voice Chat, Architectury)...">
+                  </div>
+                  <div class="version-lock-pill" title="Mods are strictly locked to your active Minecraft version because mods are not backwards compatible.">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                    <span>MC <strong id="mods-locked-version-tag">26.2</strong> Only</span>
+                  </div>
+                </div>
+
+                <!-- Mod Loader Filter Chips -->
+                <div class="modrinth-filter-chips mb-2" id="modrinth-loader-chips">
+                  <button class="filter-chip active" data-loader="all">All Loaders</button>
+                  <button class="filter-chip" data-loader="fabric">Fabric</button>
+                  <button class="filter-chip" data-loader="neoforge">NeoForge</button>
+                  <button class="filter-chip" data-loader="forge">Forge</button>
+                </div>
+
+                <!-- Mod Category Filter Chips -->
+                <div class="modrinth-filter-chips mb-4" id="modrinth-mods-category-chips">
+                  <button class="filter-chip active" data-cat="">All Categories</button>
+                  <button class="filter-chip" data-cat="optimization">Optimization</button>
+                  <button class="filter-chip" data-cat="utility">Utility</button>
+                  <button class="filter-chip" data-cat="technology">Technology</button>
+                  <button class="filter-chip" data-cat="adventure">Adventure</button>
+                  <button class="filter-chip" data-cat="magic">Magic</button>
+                  <button class="filter-chip" data-cat="storage">Storage</button>
+                  <button class="filter-chip" data-cat="worldgen">World Gen</button>
+                </div>
+
+                <div class="modrinth-grid" id="modrinth-mods-results-grid">
+                  <div class="empty-state">Search Modrinth above or pick a filter to discover and 1-click install mods.</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- VANILLA INFORMATIVE NOTICE -->
+          <div id="view-vanilla-notice" class="content-card players-panel-card p-4 text-center hidden" style="padding: 2.5rem 1.5rem; text-align: center;">
+            <div style="max-width: 540px; margin: 0 auto;">
+              <div class="card-icon-bubble bubble-amber" style="width: 56px; height: 56px; margin: 0 auto 1.25rem auto; border-radius: 16px;">
+                <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <circle cx="12" cy="12" r="10"/>
+                  <line x1="12" y1="8" x2="12" y2="12"/>
+                  <line x1="12" y1="16" x2="12.01" y2="16"/>
+                </svg>
+              </div>
+              <h3 style="font-size: 1.3rem; font-weight: 700; color: #fff; margin-bottom: 0.6rem;">Vanilla Server Core Active</h3>
+              <p style="color: var(--text-secondary); line-height: 1.55; font-size: 0.95rem; margin-bottom: 1.5rem;">
+                The official unmodified Mojang Vanilla server does not support external plugins or mods. To install plugins, switch to <strong>Paper</strong> or <strong>Purpur</strong>. To install mods, switch to <strong>Fabric</strong> or <strong>NeoForge</strong>. For both simultaneously, choose <strong>Arclight</strong>.
+              </p>
+              <button class="btn-primary" onclick="navigateToTab('tab-software')">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="16" height="16" x="4" y="4" rx="2"/><line x1="9" x2="9" y1="20" y2="23"/><line x1="15" x2="15" y1="20" y2="23"/></svg>
+                <span>Open Server Software Hub</span>
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- 9. MODULAR PLUGIN SETTINGS -->
+        <section id="tab-plugin-configs" class="tab-pane">
+          <div class="page-header flex-between mb-4">
+            <div>
+              <div class="header-badge-row">
+                <span class="status-indicator-live pulse"></span>
+                <span class="header-pretitle">CONFIGURATION & TUNING</span>
+              </div>
+              <h1 class="page-title-lg">Modular Plugin Settings</h1>
+              <p class="page-subtitle">Interactive visual configuration forms for your active server plugins, plus universal raw config file inspector</p>
+            </div>
+            <div class="header-actions-group">
+              <button class="btn-secondary-sm" id="btn-open-raw-config-selector">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                  <polyline points="14 2 14 8 20 8"/>
+                  <line x1="16" x2="8" y1="13" y2="13"/>
+                  <line x1="16" x2="8" y1="17" y2="17"/>
+                  <polyline points="10 9 9 9 8 9"/>
+                </svg>
+                <span>Universal Config Browser</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- 4 Stats Overview Cards -->
+          <div class="players-stats-grid mb-4">
+            <div class="player-stat-card">
+              <div class="stat-card-icon stat-icon-online">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <rect width="18" height="18" x="3" y="3" rx="2"/>
+                  <path d="M9 9h6v6H9z"/>
+                </svg>
+              </div>
+              <div class="stat-card-body">
+                <span class="stat-card-label">Active Modules</span>
+                <div class="stat-card-val-row">
+                  <span class="stat-card-value" id="stat-cfg-modules-count">0</span>
+                  <span class="stat-live-badge">INTERACTIVE</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="player-stat-card">
+              <div class="stat-card-icon stat-icon-ops">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/>
+                  <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+                  <line x1="12" x2="12" y1="19" y2="22"/>
+                </svg>
+              </div>
+              <div class="stat-card-body">
+                <span class="stat-card-label">Voice Proximity</span>
+                <div class="stat-card-val-row">
+                  <span class="stat-card-value" id="stat-cfg-voice-status">Not installed</span>
+                  <span class="stat-ops-badge">TUNED</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="player-stat-card">
+              <div class="stat-card-icon stat-icon-wl">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                  <polyline points="14 2 14 8 20 8"/>
+                </svg>
+              </div>
+              <div class="stat-card-body">
+                <span class="stat-card-label">Config Files</span>
+                <div class="stat-card-val-row">
+                  <span class="stat-card-value" id="stat-cfg-files-count">0</span>
+                  <span class="stat-wl-badge active">DETECTED</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="player-stat-card">
+              <div class="stat-card-icon stat-icon-bans">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="20 6 9 17 4 12"/>
+                </svg>
+              </div>
+              <div class="stat-card-body">
+                <span class="stat-card-label">Format Preserved</span>
+                <div class="stat-card-val-row">
+                  <span class="stat-card-value">YAML &bull; PROPS</span>
+                  <span class="stat-bans-badge">SAFE</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Module Selector Tabs / Chips -->
+          <div class="content-card players-panel-card mb-4">
+            <div class="card-header-flex mb-3">
+              <div class="card-header-title-group">
+                <div class="card-icon-bubble bubble-cyan">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <line x1="4" x2="20" y1="21" y2="21"/>
+                    <line x1="4" x2="20" y1="3" y2="3"/>
+                    <line x1="4" x2="20" y1="12" y2="12"/>
+                    <line x1="8" x2="8" y1="8" y2="16"/>
+                    <line x1="16" x2="16" y1="8" y2="16"/>
+                  </svg>
+                </div>
+                <div>
+                  <h3 class="card-main-heading">Configured Plugin Modules</h3>
+                  <p class="card-sub-heading">Select an active plugin to adjust its parameters visually</p>
+                </div>
+              </div>
+            </div>
+
+            <div class="plugin-modules-nav" id="plugin-modules-chips">
+              <!-- Dynamic chips -->
+            </div>
+          </div>
+
+          <!-- Plugin Module Form Container -->
+          <div id="plugin-module-form-container" class="content-card players-panel-card">
+            <div class="empty-state">Select a plugin module above to edit its settings.</div>
+          </div>
+        </section>
+
+        <!-- 10. BACKUPS -->
+        <section id="tab-backups" class="tab-pane">
+          <div class="page-header flex-between mb-4">
+            <div>
+              <div class="header-badge-row">
+                <span class="status-indicator-live pulse"></span>
+                <span class="header-pretitle">DISASTER RECOVERY & ARCHIVING</span>
+              </div>
+              <h1 class="page-title-lg">World Backups & Snapshots</h1>
+              <p class="page-subtitle">Automated daily snapshots, 1-click manual archives, safe restoration with rollback snapshots, and direct file downloads</p>
+            </div>
+            <div class="header-actions-group">
+              <button class="btn-secondary-sm" id="btn-refresh-backups" title="Refresh backup catalog">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/>
+                  <path d="M21 3v5h-5"/>
+                  <path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/>
+                  <path d="M8 21H3v-5"/>
+                </svg>
+                <span>Refresh</span>
+              </button>
+              <button class="btn-primary-sm" id="btn-trigger-backup">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/>
+                  <polyline points="17 21 17 13 7 13 7 21"/>
+                  <polyline points="7 3 7 8 15 8"/>
+                </svg>
+                <span>Take Snapshot Now</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- 4 Stats Overview Cards -->
+          <div class="players-stats-grid mb-4">
+            <div class="player-stat-card">
+              <div class="stat-card-icon stat-icon-online">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M12 2v10"/>
+                  <path d="m17 7-5-5-5 5"/>
+                  <rect width="20" height="8" x="2" y="14" rx="2"/>
+                  <line x1="6" x2="6.01" y1="18" y2="18"/>
+                  <line x1="10" x2="10.01" y1="18" y2="18"/>
+                </svg>
+              </div>
+              <div class="stat-card-body">
+                <span class="stat-card-label">Total Snapshots</span>
+                <div class="stat-card-val-row">
+                  <span class="stat-card-value" id="stat-backup-count">0</span>
+                  <span class="stat-live-badge">ARCHIVES</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="player-stat-card">
+              <div class="stat-card-icon stat-icon-wl">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/>
+                </svg>
+              </div>
+              <div class="stat-card-body">
+                <span class="stat-card-label">Backup Footprint</span>
+                <div class="stat-card-val-row">
+                  <span class="stat-card-value" id="stat-backup-total-size">0 MB</span>
+                  <span class="stat-wl-badge active">STORAGE</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="player-stat-card">
+              <div class="stat-card-icon stat-icon-ops">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="12" cy="12" r="10"/>
+                  <polyline points="12 6 12 12 14 14"/>
+                </svg>
+              </div>
+              <div class="stat-card-body">
+                <span class="stat-card-label">Latest Snapshot</span>
+                <div class="stat-card-val-row">
+                  <span class="stat-card-value" id="stat-backup-latest" style="font-size: 1.05rem;">None</span>
+                  <span class="stat-ops-badge">RECENT</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="player-stat-card">
+              <div class="stat-card-icon stat-icon-bans">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="12" cy="12" r="10"/>
+                  <path d="M12 6v6l4 2"/>
+                </svg>
+              </div>
+              <div class="stat-card-body">
+                <span class="stat-card-label">Daily Auto-Backup</span>
+                <div class="stat-card-val-row">
+                  <span class="stat-card-value" style="font-size: 1.05rem;">4:00 AM UTC</span>
+                  <span class="stat-bans-badge">CRON ACTIVE</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Backup List Card -->
+          <div class="content-card players-panel-card">
+            <div class="card-header-flex">
+              <div class="card-header-title-group">
+                <div class="card-icon-bubble bubble-cyan">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M12 2v10"/>
+                    <path d="m17 7-5-5-5 5"/>
+                    <rect width="20" height="8" x="2" y="14" rx="2"/>
+                    <line x1="6" x2="6.01" y1="18" y2="18"/>
+                    <line x1="10" x2="10.01" y1="18" y2="18"/>
+                  </svg>
+                </div>
+                <div>
+                  <h3 class="card-main-heading">Backup Archive Catalog</h3>
+              <p class="card-sub-heading">Compressed <code>.tar.gz</code> snapshots in the active server's <code>backups/</code> directory</p>
+                </div>
+              </div>
+              <div class="search-filter-inline">
+                <div class="search-field-pill">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" x2="16.65" y1="21" y2="16.65"/></svg>
+                  <input type="text" id="backup-search-input" placeholder="Search archive name...">
+                </div>
+              </div>
+            </div>
+
+            <div class="table-container mt-3">
+              <table class="minimal-table">
+                <thead>
+                  <tr>
+                    <th>Archive Name</th>
+                    <th>Archive Size</th>
+                    <th>Created Timestamp</th>
+                    <th style="text-align: right;">Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="backups-tbody">
+                  <tr><td colspan="4" class="empty-state">Loading backup catalog...</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- 11. PROPERTIES (With Search Bar, Category Headers, Sliders, and Informatics) -->
+        <section id="tab-properties" class="tab-pane">
+          <div class="page-header flex-between mb-4">
+            <div>
+              <div class="header-badge-row">
+                <span class="status-indicator-live pulse"></span>
+                <span class="header-pretitle">SERVER ENGINE CONFIGURATION</span>
+              </div>
+              <h1 class="page-title-lg">Server Properties</h1>
+              <p class="page-subtitle">Configure parameters in <code>server.properties</code> with live sliders, instant search, category filtering, and atomic persistence</p>
+            </div>
+            <div class="header-actions-group">
+              <button class="btn-secondary-sm" id="btn-reload-properties" title="Reload properties from disk">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/>
+                  <path d="M21 3v5h-5"/>
+                  <path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/>
+                  <path d="M8 21H3v-5"/>
+                </svg>
+                <span>Reload</span>
+              </button>
+              <button class="btn-primary-sm" id="btn-save-settings">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/>
+                  <polyline points="17 21 17 13 7 13 7 21"/>
+                  <polyline points="7 3 7 8 15 8"/>
+                </svg>
+                <span>Save All Changes</span>
+              </button>
+            </div>
+          </div>
+          <div id="settings-alert" class="alert hidden"></div>
+
+          <!-- 4 Stats Overview Cards -->
+          <div class="players-stats-grid mb-4">
+            <div class="player-stat-card">
+              <div class="stat-card-icon stat-icon-online">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/>
+                  <circle cx="9" cy="7" r="4"/>
+                </svg>
+              </div>
+              <div class="stat-card-body">
+                <span class="stat-card-label">Max Capacity</span>
+                <div class="stat-card-val-row">
+                  <span class="stat-card-value" id="stat-prop-slots">10 Slots</span>
+                  <span class="stat-live-badge">CAPACITY</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="player-stat-card">
+              <div class="stat-card-icon stat-icon-ops">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>
+                </svg>
+              </div>
+              <div class="stat-card-body">
+                <span class="stat-card-label">Mode & Difficulty</span>
+                <div class="stat-card-val-row">
+                  <span class="stat-card-value" id="stat-prop-mode" style="font-size: 1.05rem;">SURVIVAL</span>
+                  <span class="stat-ops-badge" id="stat-prop-diff">EASY</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="player-stat-card">
+              <div class="stat-card-icon stat-icon-wl">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="12" cy="12" r="10"/>
+                  <line x1="2" x2="22" y1="12" y2="12"/>
+                  <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>
+                </svg>
+              </div>
+              <div class="stat-card-body">
+                <span class="stat-card-label">View / Sim Radius</span>
+                <div class="stat-card-val-row">
+                  <span class="stat-card-value" id="stat-prop-dist">16 / 16</span>
+                  <span class="stat-wl-badge active">CHUNKS</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="player-stat-card">
+              <div class="stat-card-icon stat-icon-bans">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <rect width="18" height="11" x="3" y="11" rx="2" ry="2"/>
+                  <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+                </svg>
+              </div>
+              <div class="stat-card-body">
+                <span class="stat-card-label">Authentication</span>
+                <div class="stat-card-val-row">
+                  <span class="stat-card-value" id="stat-prop-auth" style="font-size: 1.05rem;">Online Mode</span>
+                  <span class="stat-bans-badge">MOJANG</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Real-Time Search Bar & Category Chips -->
+          <div class="content-card players-panel-card mb-4">
+            <div class="search-filter-bar mb-3">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" x2="16.65" y1="21" y2="16.65"/></svg>
+              <input type="text" id="prop-search-input" placeholder="Search property name or description (e.g. 'view', 'pvp', 'gamemode', 'port', 'spawn')...">
+            </div>
+
+            <div class="modrinth-filter-chips" id="prop-category-chips">
+              <button class="filter-chip active" data-cat="">All Categories</button>
+              <button class="filter-chip" data-cat="general">General & Network</button>
+              <button class="filter-chip" data-cat="gameplay">Gameplay & Rules</button>
+              <button class="filter-chip" data-cat="security">Security & Access</button>
+              <button class="filter-chip" data-cat="performance">Performance Limits</button>
+            </div>
+          </div>
+
+          <form id="settings-form" class="properties-container">
+            <!-- General & Network -->
+            <div class="content-card mb-4 prop-category" data-cat="general network">
+              <div class="group-heading">General & Network Settings</div>
+              <div class="prop-list">
+                <div class="prop-item" data-search="motd server message description">
+                  <div class="prop-meta">
+                    <span class="prop-title">Server MOTD</span>
+                    <span class="prop-info">The message of the day displayed in the Minecraft multiplayer server browser.</span>
+                  </div>
+                  <div class="prop-input-wrap">
+                    <input type="text" id="cfg-motd">
+                  </div>
+                </div>
+
+                <div class="prop-item" data-search="max players slots capacity limit">
+                  <div class="prop-meta">
+                    <div class="flex-between">
+                      <span class="prop-title">Max Players</span>
+                      <span class="slider-badge" id="val-badge-max-players">10</span>
+                    </div>
+                    <span class="prop-info">Maximum simultaneous players allowed on the server.</span>
+                  </div>
+                  <div class="prop-input-wrap">
+                    <input type="range" id="cfg-max-players" min="1" max="100" value="10" class="styled-slider">
+                  </div>
+                </div>
+
+                <div class="prop-item" data-search="server port game port">
+                  <div class="prop-meta">
+                    <span class="prop-title">Server Port</span>
+                    <span class="prop-info">Primary game listening port. Managed via the Ports tab.</span>
+                  </div>
+                  <div class="prop-input-wrap">
+                    <input type="number" id="cfg-server-port" disabled>
+                  </div>
+                </div>
+
+                <div class="prop-item" data-search="idle timeout kick afk">
+                  <div class="prop-meta">
+                    <span class="prop-title">Idle Timeout (Minutes)</span>
+                    <span class="prop-info">Kick players after this many minutes of inactivity. Set to 0 to disable AFK kicking.</span>
+                  </div>
+                  <div class="prop-input-wrap">
+                    <input type="number" id="cfg-idle-timeout">
+                  </div>
+                </div>
+
+                <div class="prop-item" data-search="pause empty power save">
+                  <div class="prop-meta">
+                    <span class="prop-title">Pause When Empty (Seconds)</span>
+                    <span class="prop-info">Pauses world ticks when zero players are online to reduce CPU usage.</span>
+                  </div>
+                  <div class="prop-input-wrap">
+                    <input type="number" id="cfg-pause-empty">
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Gameplay & Rules -->
+            <div class="content-card mb-4 prop-category" data-cat="gameplay rules difficulty mode">
+              <div class="group-heading">Gameplay & World Rules</div>
+              <div class="prop-list">
+                <div class="prop-item" data-search="gamemode default survival creative adventure">
+                  <div class="prop-meta">
+                    <span class="prop-title">Default Gamemode</span>
+                    <span class="prop-info">The game mode for newly joined players.</span>
+                  </div>
+                  <div class="prop-input-wrap">
+                    <select id="cfg-gamemode">
+                      <option value="survival">Survival</option>
+                      <option value="creative">Creative</option>
+                      <option value="adventure">Adventure</option>
+                      <option value="spectator">Spectator</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div class="prop-item" data-search="difficulty peaceful easy normal hard">
+                  <div class="prop-meta">
+                    <span class="prop-title">Difficulty</span>
+                    <span class="prop-info">Controls mob damage, hostile spawning rates, and hunger starvation.</span>
+                  </div>
+                  <div class="prop-input-wrap">
+                    <select id="cfg-difficulty">
+                      <option value="peaceful">Peaceful</option>
+                      <option value="easy">Easy</option>
+                      <option value="normal">Normal</option>
+                      <option value="hard">Hard</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div class="prop-item" data-search="op permission level operator admin cheats">
+                  <div class="prop-meta">
+                    <span class="prop-title">Default OP Permission Level</span>
+                    <span class="prop-info">Permission level granted to operators: 1 (spawn bypass), 2 (cheats), 3 (kick/ban), 4 (full console admin).</span>
+                  </div>
+                  <div class="prop-input-wrap">
+                    <select id="cfg-op-level">
+                      <option value="1">1 - Bypass spawn protection</option>
+                      <option value="2">2 - Standard cheats</option>
+                      <option value="3">3 - Kick & Ban</option>
+                      <option value="4">4 - Full Console Admin</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div class="prop-item" data-search="pvp player combat fighting">
+                  <div class="prop-meta">
+                    <span class="prop-title">Enable PvP</span>
+                    <span class="prop-info">When enabled, players can attack and inflict damage on each other.</span>
+                  </div>
+                  <div class="prop-input-wrap">
+                    <label class="switch-toggle">
+                      <input type="checkbox" id="cfg-pvp">
+                      <span class="switch-slider"></span>
+                    </label>
+                  </div>
+                </div>
+
+                <div class="prop-item" data-search="allow flight fly survival">
+                  <div class="prop-meta">
+                    <span class="prop-title">Allow Flight</span>
+                    <span class="prop-info">Allows players in survival to use flight mods or elytra without being kicked for floating.</span>
+                  </div>
+                  <div class="prop-input-wrap">
+                    <label class="switch-toggle">
+                      <input type="checkbox" id="cfg-flight">
+                      <span class="switch-slider"></span>
+                    </label>
+                  </div>
+                </div>
+
+                <div class="prop-item" data-search="hardcore ban death perma">
+                  <div class="prop-meta">
+                    <span class="prop-title">Hardcore Mode</span>
+                    <span class="prop-info">Sets difficulty to Hard and bans players permanently from the world upon death.</span>
+                  </div>
+                  <div class="prop-input-wrap">
+                    <label class="switch-toggle">
+                      <input type="checkbox" id="cfg-hardcore">
+                      <span class="switch-slider"></span>
+                    </label>
+                  </div>
+                </div>
+
+                <div class="prop-item" data-search="force gamemode reset player">
+                  <div class="prop-meta">
+                    <span class="prop-title">Force Gamemode</span>
+                    <span class="prop-info">Forces players to revert to the default gamemode upon re-joining.</span>
+                  </div>
+                  <div class="prop-input-wrap">
+                    <label class="switch-toggle">
+                      <input type="checkbox" id="cfg-force-gamemode">
+                      <span class="switch-slider"></span>
+                    </label>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Security & Access -->
+            <div class="content-card mb-4 prop-category" data-cat="security access whitelist mojang online">
+              <div class="group-heading">Security & Player Access</div>
+              <div class="prop-list">
+                <div class="prop-item" data-search="online mode mojang auth verify accounts cracked">
+                  <div class="prop-meta">
+                    <span class="prop-title">Online Mode (Mojang Authentication)</span>
+                    <span class="prop-info">Verifies players against official Mojang session servers. Disable only for offline/cracked networks.</span>
+                  </div>
+                  <div class="prop-input-wrap">
+                    <label class="switch-toggle">
+                      <input type="checkbox" id="cfg-online-mode">
+                      <span class="switch-slider"></span>
+                    </label>
+                  </div>
+                </div>
+
+                <div class="prop-item" data-search="whitelist enabled list access">
+                  <div class="prop-meta">
+                    <span class="prop-title">Whitelist Enabled</span>
+                    <span class="prop-info">Only players listed in the whitelist can connect to the server.</span>
+                  </div>
+                  <div class="prop-input-wrap">
+                    <label class="switch-toggle">
+                      <input type="checkbox" id="cfg-whitelist">
+                      <span class="switch-slider"></span>
+                    </label>
+                  </div>
+                </div>
+
+                <div class="prop-item" data-search="enforce whitelist kick unlisted">
+                  <div class="prop-meta">
+                    <span class="prop-title">Enforce Whitelist</span>
+                    <span class="prop-info">Kicks connected players immediately if they are removed from the whitelist while online.</span>
+                  </div>
+                  <div class="prop-input-wrap">
+                    <label class="switch-toggle">
+                      <input type="checkbox" id="cfg-enforce-whitelist">
+                      <span class="switch-slider"></span>
+                    </label>
+                  </div>
+                </div>
+
+                <div class="prop-item" data-search="spawn protection blocks radius">
+                  <div class="prop-meta">
+                    <div class="flex-between">
+                      <span class="prop-title">Spawn Protection Radius (Blocks)</span>
+                      <span class="slider-badge" id="val-badge-spawn-prot">0</span>
+                    </div>
+                    <span class="prop-info">Radius around world spawn protected from non-OP block modifications. Set to 0 to disable.</span>
+                  </div>
+                  <div class="prop-input-wrap">
+                    <input type="range" id="cfg-spawn-prot" min="0" max="64" value="0" class="styled-slider">
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Performance & Render Limits -->
+            <div class="content-card prop-category" data-cat="performance chunk view simulation distance render">
+              <div class="group-heading">Performance & Chunk Limits</div>
+              <div class="prop-list">
+                <div class="prop-item" data-search="view distance chunks render">
+                  <div class="prop-meta">
+                    <div class="flex-between">
+                      <span class="prop-title">View Distance (Chunks)</span>
+                      <span class="slider-badge" id="val-badge-view-distance">16</span>
+                    </div>
+                    <span class="prop-info">World chunks sent to clients. Higher values increase RAM and bandwidth usage.</span>
+                  </div>
+                  <div class="prop-input-wrap">
+                    <input type="range" id="cfg-view-distance" min="4" max="32" value="16" class="styled-slider">
+                  </div>
+                </div>
+
+                <div class="prop-item" data-search="simulation distance tick entity chunks">
+                  <div class="prop-meta">
+                    <div class="flex-between">
+                      <span class="prop-title">Simulation Distance (Chunks)</span>
+                      <span class="slider-badge" id="val-badge-sim-distance">16</span>
+                    </div>
+                    <span class="prop-info">Radius around players where entities, redstone, and crops are ticked. Crucial for server TPS.</span>
+                  </div>
+                  <div class="prop-input-wrap">
+                    <input type="range" id="cfg-sim-distance" min="4" max="32" value="16" class="styled-slider">
+                  </div>
+                </div>
+
+                <div class="prop-item" data-search="entity range broadcast percent">
+                  <div class="prop-meta">
+                    <div class="flex-between">
+                      <span class="prop-title">Entity Broadcast Range %</span>
+                      <span class="slider-badge" id="val-badge-entity-range">100%</span>
+                    </div>
+                    <span class="prop-info">Distance percentage at which entities are sent to players (50% to 200%).</span>
+                  </div>
+                  <div class="prop-input-wrap">
+                    <input type="range" id="cfg-entity-range" min="50" max="200" value="100" class="styled-slider">
+                  </div>
+                </div>
+
+                <div class="prop-item" data-search="compression network packets threshold">
+                  <div class="prop-meta">
+                    <span class="prop-title">Network Compression Threshold</span>
+                    <span class="prop-info">Minimum packet size in bytes before zlib compression is applied. Default: 256.</span>
+                  </div>
+                  <div class="prop-input-wrap">
+                    <input type="number" id="cfg-compression">
+                  </div>
+                </div>
+
+                <div class="prop-item" data-search="sync chunk writes disk save">
+                  <div class="prop-meta">
+                    <span class="prop-title">Sync Chunk Writes</span>
+                    <span class="prop-info">Forces asynchronous chunk file writes to disk immediately to prevent corruption upon abrupt power outage.</span>
+                  </div>
+                  <div class="prop-input-wrap">
+                    <select id="cfg-sync-chunks">
+                      <option value="true">Enabled (Safest)</option>
+                      <option value="false">Disabled (Higher IO performance)</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </form>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- Add Port Modal -->
+  <div id="port-modal" class="modal-overlay hidden">
+    <div class="modal-window">
+      <div class="modal-top">
+        <span class="modal-heading">Allocate Extra Network Port</span>
+        <button class="btn-icon-close" id="btn-port-close">&times;</button>
+      </div>
+      <div class="modal-padded">
+        <!-- Quick Preset Chips -->
+        <div class="port-preset-section mb-3">
+          <label class="form-label-xs">Popular Plugin Presets (1-Click Fill)</label>
+          <div class="port-preset-chips">
+            <button type="button" class="preset-chip" onclick="applyPortPreset(19132, 'Geyser Bedrock', 'UDP')">
+              Geyser (19132 UDP)
+            </button>
+            <button type="button" class="preset-chip" onclick="applyPortPreset(8123, 'Dynmap Web', 'TCP')">
+              Dynmap (8123 TCP)
+            </button>
+            <button type="button" class="preset-chip" onclick="applyPortPreset(8100, 'BlueMap Web', 'TCP')">
+              BlueMap (8100 TCP)
+            </button>
+            <button type="button" class="preset-chip" onclick="applyPortPreset(8804, 'Plan Analytics', 'TCP')">
+              Plan (8804 TCP)
+            </button>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="new-port-number">Port Number (1024 - 65535)</label>
+          <input type="number" id="new-port-number" class="player-text-input" placeholder="e.g. 19132" min="1024" max="65535" style="padding-left: 0.85rem;">
+        </div>
+        <div class="form-group">
+          <label for="new-port-name">Service / Label</label>
+          <input type="text" id="new-port-name" class="player-text-input" placeholder="e.g. Geyser Bedrock or Dynmap" style="padding-left: 0.85rem;">
+        </div>
+        <div class="form-group">
+          <label for="new-port-protocol">Protocol Binding</label>
+          <select id="new-port-protocol" class="player-text-input" style="padding-left: 0.85rem; height: 38px;">
+            <option value="TCP">TCP</option>
+            <option value="UDP">UDP</option>
+            <option value="TCP/UDP">TCP / UDP</option>
+          </select>
+        </div>
+        <button class="btn-primary btn-block mt-3" id="btn-port-confirm">Confirm Port Allocation</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Create World Modal -->
+  <div id="world-modal" class="modal-overlay hidden">
+    <div class="modal-window">
+      <div class="modal-top">
+        <span class="modal-heading">Create New World Folder</span>
+        <button class="btn-icon-close" id="btn-world-close">&times;</button>
+      </div>
+      <div class="modal-padded">
+        <div class="form-group">
+          <label for="new-world-name">World Directory Name</label>
+          <input type="text" id="new-world-name" placeholder="e.g. survival_s2 or minigames">
+        </div>
+        <p class="card-desc">After creating, you can set it as active in World Management to generate terrain on next start.</p>
+        <button class="btn-primary btn-block mt-3" id="btn-world-confirm">Create World</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Install Plugin / Extension Modal (Upload JAR or Download from URL) -->
+  <div id="install-plugin-modal" class="modal-overlay hidden">
+    <div class="modal-window">
+      <div class="modal-top">
+        <span class="modal-heading" id="install-modal-title">Install Server Extension</span>
+        <button class="btn-icon-close" id="btn-plugin-install-close">&times;</button>
+      </div>
+      <div class="modal-padded">
+        <!-- Sub-tabs: Upload JAR vs URL -->
+        <div class="modal-tab-bar mb-3">
+          <button type="button" class="modal-tab-btn active" id="modal-tab-upload-btn">Upload .jar File</button>
+          <button type="button" class="modal-tab-btn" id="modal-tab-url-btn">Download from URL</button>
+        </div>
+
+        <!-- Tab 1: Upload JAR -->
+        <div id="modal-view-upload">
+          <div class="jar-dropzone" id="jar-dropzone">
+            <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="mb-2">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+              <polyline points="17 8 12 3 7 8"/>
+              <line x1="12" y1="3" x2="12" y2="15"/>
+            </svg>
+            <div class="dropzone-title">Drop your <code>.jar</code> file here</div>
+            <div class="dropzone-subtitle">or click to browse from computer</div>
+            <input type="file" id="jar-file-input" accept=".jar" style="display:none;">
+          </div>
+          <div id="selected-jar-info" class="selected-jar-box hidden mt-3">
+            <span id="selected-jar-name">plugin.jar</span>
+            <span id="selected-jar-size" class="code-tag">0 KB</span>
+          </div>
+          <button class="btn-primary btn-block mt-3" id="btn-upload-jar-confirm" disabled>Upload & Install .jar</button>
+        </div>
+
+        <!-- Tab 2: Download from URL -->
+        <div id="modal-view-url" class="hidden">
+          <div class="form-group">
+            <label for="plugin-url-input">Direct Jar Download URL</label>
+            <input type="url" id="plugin-url-input" placeholder="https://example.com/downloads/plugin.jar">
+          </div>
+          <div class="form-group">
+            <label for="plugin-name-input">Optional File Name (must end in .jar)</label>
+            <input type="text" id="plugin-name-input" placeholder="custom-plugin.jar">
+          </div>
+          <button class="btn-primary btn-block mt-3" id="btn-plugin-install-confirm">Download & Install</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Universal Raw Plugin Config Browser Modal -->
+  <div id="raw-plugin-modal" class="modal-overlay hidden">
+    <div class="modal-window modal-wide">
+      <div class="modal-top">
+        <div class="modal-title-left">
+          <span class="code-tag">CONFIG</span>
+          <select id="raw-plugin-file-select" style="background:var(--bg-input); color:#fff; border:1px solid var(--border); padding:4px 8px; border-radius:4px; font-family:var(--font-mono); font-size:12px;">
+            <option value="">Loading config files...</option>
+          </select>
+        </div>
+        <div class="modal-title-right">
+          <button class="btn-primary-sm" id="btn-raw-plugin-save">Save Config</button>
+          <button class="btn-icon-close" id="btn-raw-plugin-close">&times;</button>
+        </div>
+      </div>
+      <div class="modal-editor-area">
+        <textarea id="raw-plugin-textarea" spellcheck="false" autocomplete="off"></textarea>
+      </div>
+    </div>
+  </div>
+
+  <!-- Mobile First-Time Install Prompt Banner -->
+  <div id="pwa-install-banner" class="pwa-install-banner hidden">
+    <div class="pwa-banner-content">
+      <div class="pwa-banner-text">
+        <strong>Install AtherPanel</strong>
+        <span>Add to home screen for quick 1-tap management</span>
+      </div>
+      <div class="pwa-banner-actions">
+        <button id="btn-pwa-dismiss" class="btn-text-sm">Not now</button>
+        <button id="btn-pwa-install" class="btn-primary-sm">Install</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- In-Browser Code Editor Modal (File Manager) -->
+  <div id="editor-modal" class="modal-overlay hidden">
+    <div class="modal-window modal-wide modal-code-editor">
+      <div class="modal-top">
+        <div class="modal-title-left">
+          <span class="code-tag" id="editor-lang-tag">CONFIG</span>
+          <span class="file-name" id="editor-filename">filename.yml</span>
+          <span class="file-path-sub" id="editor-filepath">/server/filename.yml</span>
+          <span class="editor-clean-badge" id="editor-save-indicator">Saved</span>
+        </div>
+        <div class="modal-title-right">
+          <button class="btn-primary-sm" id="btn-editor-save">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+            <span>Save Changes</span>
+          </button>
+          <button class="btn-icon-close" id="btn-editor-close">&times;</button>
+        </div>
+      </div>
+      <div class="modal-editor-area">
+        <div class="editor-gutter" id="editor-gutter"></div>
+        <textarea id="editor-textarea" spellcheck="false" autocomplete="off"></textarea>
+      </div>
+      <div class="editor-statusbar">
+        <div class="statusbar-left">
+          <span id="editor-line-col">Line 1, Col 1</span>
+          <span class="statusbar-sep">&middot;</span>
+          <span id="editor-total-lines">0 lines</span>
+          <span class="statusbar-sep">&middot;</span>
+          <span id="editor-file-size">0 KB</span>
+        </div>
+        <div class="statusbar-right">
+          <span class="shortcut-tip">Ctrl+S to save &middot; Tab to indent</span>
+          <span class="statusbar-sep">&middot;</span>
+          <span>UTF-8</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Create File/Folder Modal -->
+  <div id="create-modal" class="modal-overlay hidden">
+    <div class="modal-window">
+      <div class="modal-top">
+        <span class="modal-heading" id="create-modal-title">New Item</span>
+        <button class="btn-icon-close" id="btn-create-close">&times;</button>
+      </div>
+      <div class="modal-padded">
+        <div class="form-group">
+          <label for="create-item-name">Item Name</label>
+          <input type="text" id="create-item-name" placeholder="e.g. config.yml">
+        </div>
+        <button class="btn-primary btn-block" id="btn-create-confirm">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modern Confirmation Modal -->
+  <div id="confirm-modal" class="modal-overlay hidden">
+    <div class="modal-window modal-confirm">
+      <div class="modal-top">
+        <span class="modal-heading" id="confirm-modal-title">Confirm Operation</span>
+        <button class="btn-icon-close" id="btn-confirm-modal-close">&times;</button>
+      </div>
+      <div class="modal-padded">
+        <div class="confirm-body-center">
+          <div class="confirm-icon-bubble" id="confirm-icon-bubble">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+          </div>
+          <p class="confirm-message" id="confirm-modal-msg">Are you sure you want to proceed?</p>
+          <p class="confirm-submsg" id="confirm-modal-submsg">Players will be notified and game state will be saved.</p>
+        </div>
+        <div class="modal-action-row">
+          <button class="btn-secondary-sm" id="btn-confirm-cancel">Cancel</button>
+          <button class="btn-primary-sm" id="btn-confirm-proceed">Confirm</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 1. Create Server Wizard Modal -->
+  <div id="server-create-modal" class="modal-overlay hidden">
+    <div class="modal-window modal-wizard">
+      <div class="modal-top">
+        <div class="modal-title-left">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="2" width="20" height="8" rx="2"/><rect x="2" y="14" width="20" height="8" rx="2"/><line x1="6" y1="6" x2="6.01" y2="6"/><line x1="6" y1="18" x2="6.01" y2="18"/></svg>
+          <span class="modal-heading">Create New Minecraft Server</span>
+        </div>
+        <button class="btn-icon-close" id="btn-create-server-close">&times;</button>
+      </div>
+      <form id="server-create-form" class="modal-padded">
+        <div class="form-row-2col">
+          <div class="form-group">
+            <label for="create-srv-name">Server Name *</label>
+            <input type="text" id="create-srv-name" placeholder="e.g. Creative World" required autocomplete="off">
+          </div>
+          <div class="form-group">
+            <label for="create-srv-subdomain">Subdomain *</label>
+            <div class="input-addon-wrap">
+              <input type="text" id="create-srv-subdomain" placeholder="creative" required pattern="[a-z0-9-]+" autocomplete="off">
+              <span class="input-addon-text">.athergrid.dev</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="form-row-2col">
+          <div class="form-group">
+            <label for="create-srv-software">Software Core *</label>
+            <select id="create-srv-software" required>
+              <option value="Paper">Paper (Bukkit/Spigot)</option>
+              <option value="Purpur">Purpur (Optimized Paper)</option>
+              <option value="Fabric">Fabric (Mods)</option>
+              <option value="NeoForge">NeoForge (Modern Forge)</option>
+              <option value="Arclight">Arclight (Hybrid Plugins + Mods)</option>
+              <option value="Vanilla">Vanilla (Official Mojang)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="create-srv-version">Minecraft Version *</label>
+            <select id="create-srv-version" required>
+              <option value="26.2">26.2 (Latest)</option>
+              <option value="1.21.3">1.21.3</option>
+              <option value="1.21.1">1.21.1</option>
+              <option value="1.20.6">1.20.6</option>
+              <option value="1.20.4">1.20.4</option>
+              <option value="1.20.2">1.20.2</option>
+              <option value="1.20.1">1.20.1</option>
+              <option value="1.19.4">1.19.4</option>
+              <option value="1.18.2">1.18.2</option>
+              <option value="1.16.5">1.16.5</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>Starter Extensions (Optional)</label>
+          <div class="starter-extensions-grid">
+            <label class="checkbox-pill">
+              <input type="checkbox" name="starter-ext" value="voicechat">
+              <span>Voice Chat (UDP)</span>
+            </label>
+            <label class="checkbox-pill">
+              <input type="checkbox" name="starter-ext" value="essentials">
+              <span>EssentialsX</span>
+            </label>
+            <label class="checkbox-pill">
+              <input type="checkbox" name="starter-ext" value="luckperms">
+              <span>LuckPerms</span>
+            </label>
+            <label class="checkbox-pill">
+              <input type="checkbox" name="starter-ext" value="viaversion">
+              <span>ViaVersion</span>
+            </label>
+          </div>
+        </div>
+
+        <!-- Background DNS Orchestration Notice -->
+        <div class="dns-auto-note">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>
+          <span>Automated Name.com DNS orchestration (A &amp; SRV records) will be configured in the background.</span>
+        </div>
+
+        <div id="create-srv-status" class="alert-box hidden mt-3"></div>
+
+        <div class="modal-footer-btns mt-3">
+          <button type="button" class="btn-secondary-sm" id="btn-create-srv-cancel">Cancel</button>
+          <button type="submit" class="btn-primary-sm" id="btn-create-srv-submit">
+            <span>Provision Server</span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 2. File Move Modal -->
+  <div id="move-modal" class="modal-overlay hidden">
+    <div class="modal-window">
+      <div class="modal-top">
+        <span class="modal-heading" id="move-modal-title">Move File / Folder</span>
+        <button class="btn-icon-close" id="btn-move-close">&times;</button>
+      </div>
+      <div class="modal-padded">
+        <p class="mb-3 text-secondary" id="move-modal-desc">Select target destination folder:</p>
+        <div class="move-folder-picker">
+          <div class="move-breadcrumbs mb-2" id="move-breadcrumbs">
+            <span class="crumb-btn" onclick="browseMoveTarget('')">/ (root)</span>
+          </div>
+          <div class="move-folders-list" id="move-folders-list">
+            <div class="empty-state">Loading directories...</div>
+          </div>
+        </div>
+        <div class="selected-target-row mt-3">
+          <span>Target Directory:</span>
+          <code id="move-target-path">/</code>
+        </div>
+        <div class="modal-footer-btns mt-3">
+          <button type="button" class="btn-secondary-sm" id="btn-move-cancel">Cancel</button>
+          <button type="button" class="btn-primary-sm" id="btn-move-confirm">Move Here</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3. Player Inventory Modal -->
+  <div id="player-inventory-modal" class="modal-overlay hidden">
+    <div class="modal-window modal-inventory">
+      <div class="modal-top">
+        <div class="modal-title-left">
+          <img class="inv-player-head" id="inv-player-head" src="https://mc-heads.net/avatar/Steve/32" alt="Avatar">
+          <span class="modal-heading" id="inv-player-name">Player Inventory</span>
+        </div>
+        <button class="btn-icon-close" id="btn-inv-close">&times;</button>
+      </div>
+      <div class="modal-padded">
+        <!-- Vitals: Health, Food, Level -->
+        <div class="inv-vitals-bar mb-3">
+          <div class="inv-vital-item">
+            <span class="inv-vital-label">HEALTH</span>
+            <div class="inv-hearts-row" id="inv-hearts-row"></div>
+            <span class="inv-vital-val" id="inv-health-text">20 / 20</span>
+          </div>
+          <div class="inv-vital-item">
+            <span class="inv-vital-label">HUNGER</span>
+            <div class="inv-food-row" id="inv-food-row"></div>
+            <span class="inv-vital-val" id="inv-food-text">20 / 20</span>
+          </div>
+          <div class="inv-vital-item">
+            <span class="inv-vital-label">EXPERIENCE</span>
+            <span class="inv-level-badge" id="inv-level-badge">LVL 0</span>
+          </div>
+        </div>
+
+        <!-- Inventory Grid Layout -->
+        <div class="minecraft-inv-container">
+          <!-- Armor + Offhand Column -->
+          <div class="inv-equipment-col">
+            <div class="inv-slot" id="inv-slot-103" title="Helmet"><span class="slot-placeholder">🪖</span></div>
+            <div class="inv-slot" id="inv-slot-102" title="Chestplate"><span class="slot-placeholder">🥋</span></div>
+            <div class="inv-slot" id="inv-slot-101" title="Leggings"><span class="slot-placeholder">👖</span></div>
+            <div class="inv-slot" id="inv-slot-100" title="Boots"><span class="slot-placeholder">👢</span></div>
+            <div class="inv-slot inv-slot-offhand mt-2" id="inv-slot-offhand" title="Off-Hand (Shield/Totem)"><span class="slot-placeholder">🛡️</span></div>
+          </div>
+
+          <!-- Main Inventory + Hotbar -->
+          <div class="inv-main-storage">
+            <div class="inv-section-title">Main Storage</div>
+            <div class="inv-grid-3x9" id="inv-grid-main">
+              <!-- 27 slots generated dynamically -->
+            </div>
+
+            <div class="inv-section-title mt-2">Hotbar</div>
+            <div class="inv-grid-hotbar" id="inv-grid-hotbar">
+              <!-- 9 hotbar slots generated dynamically -->
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 4. Downgrade Warning Modal -->
+  <div id="downgrade-warning-modal" class="modal-overlay hidden">
+    <div class="modal-window modal-warning">
+      <div class="modal-top modal-top-danger">
+        <div class="modal-title-left">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+          <span class="modal-heading">Software Downgrade Warning</span>
+        </div>
+        <button class="btn-icon-close" id="btn-downgrade-close">&times;</button>
+      </div>
+      <div class="modal-padded">
+        <div class="downgrade-alert-banner mb-3">
+          <strong>World Corruption &amp; Data Loss Risk</strong>
+          <p>Downgrading Minecraft from <strong id="warn-curr-ver">26.2</strong> to older version <strong id="warn-target-ver">1.20.4</strong> can cause permanent world and chunk corruption. Blocks, items, and entities from newer versions may be deleted or cause fatal crashes when loaded by older software.</p>
+        </div>
+        <div class="downgrade-safety-note mb-3">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+          <span>A compressed safety snapshot of your server will be automatically saved in <code>backups/</code> before downgrading.</span>
+        </div>
+        <label class="downgrade-ack-label mb-3">
+          <input type="checkbox" id="ack-downgrade-risk">
+          <span>I understand the world corruption risks and confirm I want to downgrade.</span>
+        </label>
+        <div class="modal-footer-btns">
+          <button type="button" class="btn-secondary-sm" id="btn-downgrade-cancel">Cancel</button>
+          <button type="button" class="btn-danger-sm" id="btn-downgrade-proceed" disabled>Proceed with Downgrade</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 5. Modrinth Project Detail & Version History Modal -->
+  <div id="modrinth-detail-modal" class="modal-overlay hidden">
+    <div class="modal-window modal-modrinth-detail">
+      <div class="modal-top">
+        <div class="modal-title-left">
+          <img id="detail-project-icon" class="detail-icon" src="/icons/marketplace-fallback.svg" alt="Project Icon" onerror="this.onerror=null; this.src='/icons/marketplace-fallback.svg'">
+          <div>
+            <div class="detail-title-row">
+              <span class="modal-heading" id="detail-project-title">Plugin Details</span>
+              <span class="detail-pill" id="detail-project-type">plugin</span>
+              <span id="detail-installed-badge" class="badge-installed hidden">✓ Installed</span>
+            </div>
+            <div class="detail-sub-meta" id="detail-project-author">by Unknown</div>
+          </div>
+        </div>
+        <div class="modal-top-actions">
+          <button type="button" class="btn-primary-sm" id="detail-btn-install-latest">
+            <span>Install Latest</span>
+          </button>
+          <button class="btn-icon-close" id="btn-detail-close">&times;</button>
+        </div>
+      </div>
+
+      <!-- Segmented Tab Navigation -->
+      <div class="detail-tab-bar">
+        <button class="detail-tab-btn active" id="tab-btn-detail-overview" data-detail-tab="overview">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/></svg>
+          <span>Overview &amp; Details</span>
+        </button>
+        <button class="detail-tab-btn" id="tab-btn-detail-versions" data-detail-tab="versions">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+          <span>Version History</span>
+          <span class="tab-count-pill" id="detail-versions-count">0</span>
+        </button>
+      </div>
+
+      <div class="modal-scrollable">
+        <!-- Overview Panel -->
+        <div id="detail-view-overview" class="detail-view-panel">
+          <div class="detail-stats-bar mb-3" id="detail-stats-bar"></div>
+          <div class="detail-links-bar mb-3" id="detail-links-bar"></div>
+          <div class="detail-desc-box mb-3" id="detail-short-desc"></div>
+          <div class="detail-gallery-wrap mb-4 hidden" id="detail-gallery-wrap">
+            <div class="detail-section-subtitle">Gallery Screenshots</div>
+            <div class="detail-gallery-scroller" id="detail-gallery-scroller"></div>
+          </div>
+          <div class="detail-section-subtitle">Documentation &amp; Summary</div>
+          <div class="detail-body-content" id="detail-body-content">
+            <div class="empty-state">Loading documentation...</div>
+          </div>
+        </div>
+
+        <!-- Version History Panel -->
+        <div id="detail-view-versions" class="detail-view-panel hidden">
+          <div class="version-filter-header mb-3">
+            <div class="version-search-wrap">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" x2="16.65" y1="21" y2="16.65"/></svg>
+              <input type="text" id="detail-version-search" placeholder="Filter version number or name...">
+            </div>
+            <label class="switch-pill-inline">
+              <input type="checkbox" id="detail-version-compat-toggle" checked>
+              <span>Current MC (<strong id="detail-compat-ver-tag">26.2</strong>) Only</span>
+            </label>
+          </div>
+          <div class="version-list-container" id="detail-versions-list">
+            <div class="empty-state">Loading version history...</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="toast hidden"></div>
+
+  <script src="/app.js"></script>
+  <script src="/workspace.js"></script>
+  <script src="/refinement.js"></script>
+</body>
+</html>

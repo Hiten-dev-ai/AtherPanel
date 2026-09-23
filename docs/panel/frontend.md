@@ -1,0 +1,78 @@
+# Frontend map
+
+[Documentation index](../README.md) · [Backend](backend.md)
+
+The current panel lives in [athergrid-panel/ui/src/](../../athergrid-panel/ui/src/). File names in the following tables link to that source.
+
+## Entry, navigation, and shared state
+
+| File | Responsibility / useful symbols |
+| --- | --- |
+| [main.tsx](../../athergrid-panel/ui/src/main.tsx) | Mounts `App` inside `UIProvider`, imports styles, registers `/sw.js` |
+| [App.tsx](../../athergrid-panel/ui/src/App.tsx) | `navigation`, `hash`, `applyPreferences`, `Login`, `ServerHub`, `PowerControls`; auth bootstrap, server selection, sidebar/mobile drawer, lazy page loading |
+| [api.ts](../../athergrid-panel/ui/src/api.ts) | `api`, `mutate`, `apiUrl`, `selectServer`, `useResource`; session-expiry signal, per-server cache keys, read deduplication, polling, mutation invalidation |
+| [types.ts](../../athergrid-panel/ui/src/types.ts) | Shared user, preference, server, file, extension, and operation data types |
+| [metrics.tsx](../../athergrid-panel/ui/src/metrics.tsx) | `MetricsProvider`, `useMetrics`; shared `/api/v2/metrics` polling and sample history |
+| [styles.css](../../athergrid-panel/ui/src/styles.css) | Current panel layout, themes, controls, page styles, responsive rules |
+
+Routing uses URL hashes in `App.tsx`; there is no separate route configuration package. It splits the route into page and category. The `hash()` aliases preserve older links such as `#hardware` -> `#server-settings/hardware` and `#backups` -> `#worlds/backups`.
+
+Current sidebar pages are Dashboard, Console, Server settings, Resources, Files, Players, Plugins / Mods, Worlds & backup, and Logs. Account settings are separate from server settings.
+
+## Pages and feature ownership
+
+| Screen or feature | Source | API families / related owner |
+| --- | --- | --- |
+| Login, server hub, selected server, start/stop/restart | [App.tsx](../../athergrid-panel/ui/src/App.tsx) | `/api/auth/*`, `/api/account`, `/api/servers*`, `/api/server/power` |
+| Full-page `#create-server` | [pages/CreateServer.tsx](../../athergrid-panel/ui/src/pages/CreateServer.tsx) | `/api/v2/software/versions`, `/api/v2/servers/create`; backend `creation.cts` |
+| Dashboard overview | [pages/Dashboard.tsx](../../athergrid-panel/ui/src/pages/Dashboard.tsx) | Shared metrics, worlds, and embedded `Issues` |
+| Incidents, diagnosis, reported problems, online players | [pages/Issues.tsx](../../athergrid-panel/ui/src/pages/Issues.tsx) | `/api/v2/issues*`, `/api/v2/online-players`; embedded on the dashboard |
+| Live console | [pages/Console.tsx](../../athergrid-panel/ui/src/pages/Console.tsx) | `/api/v2/console/{stream,tail,command}`; SSE and command history |
+| Resource charts | [pages/Resources.tsx](../../athergrid-panel/ui/src/pages/Resources.tsx) | `useMetrics()` |
+| File list, editor, uploads, copy/move, dirty-state handling | [pages/Files.tsx](../../athergrid-panel/ui/src/pages/Files.tsx) | `/api/files/*`; exports shared `useDirty` |
+| Installed extensions, marketplace, project detail, plugin settings | [pages/Extensions.tsx](../../athergrid-panel/ui/src/pages/Extensions.tsx) | v2 marketplace/extension reads plus existing plugin, mod, Modrinth, and plugin-config APIs |
+| Server settings category/detail flow | [pages/ServerSettings.tsx](../../athergrid-panel/ui/src/pages/ServerSettings.tsx) | Owns `Identity`, `SoftwareUpdates`; delegates other categories to `Management`/`Extensions` |
+| Server name, icon, MOTD | `Identity` in [ServerSettings.tsx](../../athergrid-panel/ui/src/pages/ServerSettings.tsx) | `/api/v2/identity`, `/api/v2/icon` |
+| Software update, changelog, progress | `SoftwareUpdates` in [ServerSettings.tsx](../../athergrid-panel/ui/src/pages/ServerSettings.tsx) | `/api/v2/software`, `/api/v2/software/update`, `/api/v2/software/update-status` |
+| Logs and downloads | `Logs` in [pages/Management.tsx](../../athergrid-panel/ui/src/pages/Management.tsx) | `/api/server/logs*`; backend `hardware-logs.js` |
+| Players, whitelist, bans, inventory | `Players`, `Inventory` in [Management.tsx](../../athergrid-panel/ui/src/pages/Management.tsx) | `/api/players*`, `/api/v2/players/known` |
+| Backups and worlds | `Backups`, `Worlds` in [Management.tsx](../../athergrid-panel/ui/src/pages/Management.tsx) | `/api/backups*`, `/api/worlds*`; combined under `#worlds` |
+| CPU/RAM settings, ports, server properties | `Hardware`, `HardwareForm`, `Ports`, `Properties`, `PropertiesForm` in [Management.tsx](../../athergrid-panel/ui/src/pages/Management.tsx) | `/api/server/hardware`, `/api/ports*`, `/api/config` |
+| Account, password, preferences, theme, users, notifications | [pages/Settings.tsx](../../athergrid-panel/ui/src/pages/Settings.tsx) | `/api/account`, `/api/users*`, `/api/push/*` |
+| SMTP setup and verification | [pages/EmailSettings.tsx](../../athergrid-panel/ui/src/pages/EmailSettings.tsx) | `/api/v2/email-settings*`; rendered by `Settings` |
+| Gemini settings and verification | [pages/AISettings.tsx](../../athergrid-panel/ui/src/pages/AISettings.tsx) | `/api/v2/ai-settings*`; rendered by `Settings` |
+| Forgot/reset password | [pages/Recovery.tsx](../../athergrid-panel/ui/src/pages/Recovery.tsx) | `/api/v2/auth/{forgot-password,reset-password}` |
+
+Server settings categories: `identity`, `properties`, `plugin-configs`, `software`, `hardware`, `ports`. Account settings categories: `profile`, `security`, `notifications`, `appearance`, `preferences`, `users`, `email`, `ai`.
+
+## Reusable UI and support files
+
+| File | Use it for |
+| --- | --- |
+| [ui.tsx](../../athergrid-panel/ui/src/ui.tsx) | Shared buttons, cards, fields, toggles, tabs, menus, modals, loading/error states; `UIProvider` and `useUI` actions/toasts |
+| [Select.tsx](../../athergrid-panel/ui/src/Select.tsx) | Radix-based selection control |
+| [GlobalSearch.tsx](../../athergrid-panel/ui/src/GlobalSearch.tsx), [searchHistory.ts](../../athergrid-panel/ui/src/searchHistory.ts) | Global search UI and remembered/dismissed searches; backend `/api/v2/search` |
+| [capabilities.ts](../../athergrid-panel/ui/src/capabilities.ts) | Plugin/mod support and compatible loaders for the selected engine |
+| [Markdown.tsx](../../athergrid-panel/ui/src/Markdown.tsx), [MarkdownContent.tsx](../../athergrid-panel/ui/src/MarkdownContent.tsx) | Lazy-loaded Markdown rendering with sanitized HTML |
+| [ThemeButton.tsx](../../athergrid-panel/ui/src/ThemeButton.tsx) | Theme control |
+| [scrollLock.ts](../../athergrid-panel/ui/src/scrollLock.ts) | Reference-counted scroll locking shared by dialogs, menus, and selects; preserves layout width and scroll position |
+| [PlayerFace.tsx](../../athergrid-panel/ui/src/PlayerFace.tsx) | Minecraft face image with initials fallback; used by player rows |
+| [Notifications.tsx](../../athergrid-panel/ui/src/Notifications.tsx) | VAPID subscription/unsubscription in settings, subscription reattachment on login, power-job polling and completion/failure toasts |
+| [NotificationCenter.tsx](../../athergrid-panel/ui/src/NotificationCenter.tsx) | Bell opens inbox drawer; all/unread/priority filters, date groups, per-account read/clear, link to notification settings |
+| [PwaWelcome.tsx](../../athergrid-panel/ui/src/PwaWelcome.tsx), [pwa.ts](../../athergrid-panel/ui/src/pwa.ts) | Install-event capture, logged-in install page and standalone detection |
+| [ServerAvatar.tsx](../../athergrid-panel/ui/src/ServerAvatar.tsx), [icon.ts](../../athergrid-panel/ui/src/icon.ts) | Server avatars and icon input processing |
+| [SoftwareIcon.tsx](../../athergrid-panel/ui/src/SoftwareIcon.tsx) | Software branding; assets and attribution in [public/icons/software/](../../athergrid-panel/ui/public/icons/software/) |
+
+## PWA and older UI
+
+The React panel uses [ui/public/manifest.json](../../athergrid-panel/ui/public/manifest.json), [ui/public/sw.js](../../athergrid-panel/ui/public/sw.js), and [ui/public/icons/](../../athergrid-panel/ui/public/icons/). Its worker removes older `atherpanel-` caches and handles push; it does not cache the React HTML or API responses.
+
+Each new browser page load presents the install page after login on mobile and desktop. Continuing is held in memory for that visit; installed standalone windows bypass it. Browser-supported install prompts are captured before auth finishes. Other browsers get installation instructions. Notification permission is requested only when the user presses Enable, and iOS requires opening the installed app. The desktop bell sits between server status and the icon-only theme button. On mobile, the status icon, bell, and a single power button share the ribbon; the power button opens start, stop, restart, and restart reasons in a dialog. Settings and the install page expose the device notification control on mobile.
+
+`ui.tsx` displays small top-right action toasts for 2.5 seconds. `App.tsx` keys page entry by selected server and top-level page. Settings category changes keep the navigation mounted and animate only the keyed detail content. `styles.css` uses a 280ms eased page entrance, smoother control/sidebar transitions, and reduced-motion support. Marketplace/installed tiles use four columns on wide desktop screens and fewer at smaller breakpoints. File actions share the search/sort toolbar; extension actions share the category toolbar. Compact port entries form a single vertical stack on desktop and mobile, with each entry's name, number, status, and actions on one row when space allows. The mobile drawer is 278px wide at most.
+
+Power controls immediately reflect the accepted job, then poll phase/status every two seconds while visible. Controls remain disabled during that server's pending action; completion refreshes metrics. The create-server form has its own route and aligned control grid. Plugin settings has no refresh button. Project details use a fixed header/footer, scrollable description and separate installation rail; the project icon and name share a row above the short description, while mobile places installation controls before the long description. The notification drawer is full-height at desktop's right edge and full-width on mobile; it slides and fades in with its backdrop. Its bell does not change device permissions; those controls remain in Settings.
+
+The older UI is a separate asset set in [athergrid-panel/public/](../../athergrid-panel/public/). Its `index.html` loads CSS in this order: `style.css`, `design.css`, `workspace.css`, `refinement.css`; scripts load `app.js`, `workspace.js`, then `refinement.js`. Later files layer behavior and styling onto the original page. Its service worker has a separate asset-cache implementation.
+
+For visual changes, first confirm which UI is being served. Current React work generally belongs in `ui/src/`; modifying the older `public/` styles will not change that build.

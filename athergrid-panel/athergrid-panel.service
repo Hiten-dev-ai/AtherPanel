@@ -1,0 +1,16 @@
+[Unit]
+Description=AtherPanel Minecraft Management Dashboard
+After=network.target minecraft.service
+
+[Service]
+Type=simple
+User=Hiten
+WorkingDirectory=/srv/apps/athergrid-panel
+ExecStart=/usr/local/bin/node /srv/apps/athergrid-panel/server.js
+Restart=always
+RestartSec=5
+Environment=NODE_ENV=production
+EnvironmentFile=-/srv/apps/athergrid-panel/.env
+
+[Install]
+WantedBy=multi-user.target

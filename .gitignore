@@ -1,0 +1,14 @@
+**/node_modules/
+**/dist/
+**/dist-server/
+**/.artifacts/
+**/data/
+**/.env
+**/.env.*
+!**/.env.example
+**/vapid.json
+athergrid-panel/servers.json
+.reference-dealflow/
+.artifacts/
+*.tar.gz
+*.zip

@@ -1,0 +1,112 @@
+import fs = require("node:fs");
+import path = require("node:path");
+import crypto = require("node:crypto");
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+const exec = promisify(execFile);
+
+// One gate spans snapshot AND mutation, including background jobs.
+export function createSafety(d: any) {
+  const active = new Set<string>();
+  const waiters = new Map<string, (() => void)[]>();
+  function acquire(id: string) {
+    if (active.has(id)) throw new Error("Another change is running on this server. Please retry when it finishes.");
+    active.add(id);
+    let released = false;
+    return () => {
+      if (released) return;
+      released = true;
+      active.delete(id);
+      waiters.get(id)?.splice(0).forEach(resolve => resolve());
+      waiters.delete(id);
+    };
+  }
+  async function wait(id: string) {
+    while (active.has(id)) await new Promise<void>(resolve => {
+      const list = waiters.get(id) || [];
+      list.push(resolve); waiters.set(id, list);
+    });
+  }
+  async function checkpoint(server: any, reason: string) {
+    const root = fs.realpathSync(d.getServerDir(server));
+    const directory = path.join(d.panelDir, "data", "safety-backups", String(server.id).replace(/[^a-zA-Z0-9_-]/g, "_"));
+    const name = `${new Date().toISOString().replace(/[:.]/g, "-")}-${crypto.randomUUID().slice(0, 8)}`;
+    const snapshot = path.join(directory, name);
+    const relative = path.relative(root, snapshot);
+    if (!relative.startsWith(".." + path.sep) && !path.isAbsolute(relative))
+      throw new Error("Safety backups must be stored outside the Minecraft directory.");
+    fs.mkdirSync(snapshot, { recursive: true, mode: 0o700 });
+    const archive = path.join(snapshot, "server.tar.gz");
+    let savingPaused = false;
+    try {
+      if (await d.isMinecraftRunning(server.serviceName || "minecraft")) {
+        // RCON reports errors as {success:false}, not only exceptions.
+        const pause = await d.executeRcon("save-off", server);
+        if (!pause.success) throw new Error("Could not pause world saves for the safety backup.");
+        savingPaused = true;
+        const flush = await d.executeRcon("save-all flush", server);
+        if (!flush.success) throw new Error("Could not flush the world for the safety backup.");
+      }
+      const run = d.safetyExec || exec;
+      await run("tar", ["-czf", archive, "--exclude=./backups", "--exclude=./logs", "--exclude=./.atherpanel-update-*", "-C", root, "."], { timeout: 15 * 60_000, maxBuffer: 1024 * 1024 });
+      fs.chmodSync(archive, 0o600);
+      await run("tar", ["-tzf", archive], { timeout: 120_000, maxBuffer: 64 * 1024 * 1024 });
+      let serviceUnit = "";
+      const service = String(server.serviceName || "minecraft").replace(/\.service$/, "");
+      if (/^[a-zA-Z0-9_-]+$/.test(service)) {
+        try { serviceUnit = fs.readFileSync(`/etc/systemd/system/${service}.service`, "utf8"); } catch {}
+      }
+      fs.writeFileSync(path.join(snapshot, "metadata.json"), JSON.stringify({ at: new Date().toISOString(), reason, server, serviceUnit }, null, 2), { mode: 0o600 });
+      return snapshot;
+    } catch (error) {
+      throw new Error(`Safety backup failed; no change was applied. ${(error as Error).message}`);
+    } finally {
+      if (savingPaused) {
+        const resumed = await d.executeRcon("save-on", server);
+        if (!resumed.success) throw new Error("World saving could not be re-enabled. No change was applied; check the server console.");
+      }
+    }
+  }
+  return { acquire, wait, checkpoint, busy: (id: string) => active.has(id) };
+}
+
+export function needsSafetyBackup(method: string, route: string, body: any = {}) {
+  if (["GET", "HEAD", "OPTIONS"].includes(method)) return false;
+  if (/^\/api\/(?:v2\/)?console\/command$/.test(route))
+    return !/^(?:list|tps|version|plugins|help)(?:\s.*)?$/i.test(String(body.command || "").trim());
+  return /^\/api\/files\/(save|delete|create|move|upload|copy)$/.test(route)
+    || /^\/api\/(plugins|mods)\//.test(route) && !route.endsWith("/sync-index")
+    || /^\/api\/plugin-configs\/(save|fields|file)$/.test(route)
+    || /^\/api\/(config|ports(?:\/[^/]+)?|worlds\/(set-active|reset-dimension|create)|players\/action|modrinth\/install|backups\/restore|server\/(hardware|domain))$/.test(route)
+    || method === "DELETE" && /^\/api\/servers\/[^/]+$/.test(route)
+    || route === "/api/v2/identity";
+}
+
+export function registerSafety(app: any, d: any, safety: ReturnType<typeof createSafety>) {
+  app.use(async (req: any, res: any, next: any) => {
+    const manualBackup = req.method === "POST" && req.path === "/api/backups/create";
+    if (!manualBackup && !needsSafetyBackup(req.method, req.path, req.body)) return next();
+    d.requireAuth(req, res, async () => {
+      const id = req.method === "DELETE" && req.path.startsWith("/api/servers/") ? decodeURIComponent(req.path.slice("/api/servers/".length)) : null;
+      const server = id ? d.getServersRegistry().find((s: any) => s.id === id) : d.getServerContext(req);
+      if (!server) return res.status(404).json({ error: "Server not found." });
+      let release: (() => void) | undefined;
+      let handedOff = false;
+      try {
+        release = safety.acquire(server.id);
+        if (!manualBackup) await safety.checkpoint(server, `${req.method} ${req.path}`);
+        if (res.destroyed) return;
+        // Finish, rather than client disconnect, owns release while the handler runs.
+        res.once("finish", release);
+        const end = res.end;
+        res.end = function (...args: any[]) { try { return end.apply(this, args); } finally { release?.(); } };
+        handedOff = true;
+        next();
+      } catch (error) {
+        res.status(409).json({ error: (error as Error).message });
+      } finally {
+        if (!handedOff) release?.();
+      }
+    });
+  });
+}
