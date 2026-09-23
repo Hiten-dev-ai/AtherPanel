@@ -173,7 +173,9 @@ function getServersRegistry() {
   }
   try {
     const data = JSON.parse(fs.readFileSync(SERVERS_FILE, 'utf8'));
-    if (Array.isArray(data) && data.length > 0) return data;
+    // An empty registry is valid after deleting the final server. Do not
+    // silently recreate the original instance on the next request.
+    if (Array.isArray(data)) return data;
   } catch (_) {}
   return [
     {
@@ -705,14 +707,14 @@ app.get('/api/servers', requireAuth, async (req, res) => {
         memory: isOnline ? await getServiceMemory(srv) : { used: 0, source: 'service' },
         playerCount,
         maxPlayers,
-        isActive: srv.id === currentSrv.id
+        isActive: srv.id === currentSrv?.id
       };
     })
   );
 
   res.json({
     servers: listWithStatus,
-    activeServerId: currentSrv.id
+    activeServerId: currentSrv?.id || null
   });
 });
 
@@ -1078,15 +1080,14 @@ app.delete('/api/servers/:id', requireAuth, async (req, res) => {
   if (!target) {
     return res.status(404).json({ error: 'Server not found' });
   }
-  if (target.isDefault || target.id === 'athergrid-main') {
-    return res.status(400).json({ error: 'Cannot delete the primary survival server instance.' });
-  }
+  const isOriginalServer = target.id === 'athergrid-main';
   const serversRoot = path.resolve(process.env.SERVERS_DIR || path.join(path.dirname(MC_DIR), 'servers'));
   const serverDir = path.resolve(target.dir || '');
-  const serviceName = `minecraft-${id}`;
+  const serviceName = isOriginalServer ? 'minecraft' : `minecraft-${id}`;
+  const expectedDir = isOriginalServer ? MC_DIR : path.join(serversRoot, id);
   const subdomain = String(target.subdomain || id).toLowerCase();
-  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id) ||
-      serverDir !== path.join(serversRoot, id) ||
+  if ((!isOriginalServer && !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id)) ||
+      serverDir !== expectedDir ||
       target.serviceName !== serviceName ||
       !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(subdomain) ||
       servers.some((s) => s.id !== id && s.subdomain === subdomain) ||
@@ -1114,7 +1115,7 @@ app.delete('/api/servers/:id', requireAuth, async (req, res) => {
       saveServersRegistry(servers);
       throw error;
     }
-    if (req.session.currentServerId === id) req.session.currentServerId = 'athergrid-main';
+    if (req.session.currentServerId === id) req.session.currentServerId = remaining.find(s => s.isDefault)?.id || remaining[0]?.id || null;
     return res.json({ success: true, message: `Server "${target.name}" and its DNS records deleted.` });
   } catch (error) {
     return res.status(502).json({ error: `Server deletion did not complete: ${error.message}` });

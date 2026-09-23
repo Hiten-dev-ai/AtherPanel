@@ -10,7 +10,7 @@ test('Native Hono adapter preserves auth, parsed JSON, identity and stopped-serv
  mkdirSync(server.dir);writeFileSync(path.join(server.dir,'server.properties'),'motd=Original\n');
  const user={id:'fixture-user',username:'fixture',role:'Admin'},app=express();app.use(express.json());
  const accounts={current:req=>req.headers['x-fixture-auth']==='yes'?user:null};
- register(app,{panelDir:root,accounts,getServerContext:()=>server,getServersRegistry:()=>[server],saveServersRegistry:()=>{},getServerDir:()=>server.dir,isMinecraftRunning:async()=>false,loadInstalledIndex:()=>({}),requireAuth:(_req,_res,next)=>next()});
+ register(app,{panelDir:root,accounts,getServerContext:()=>server,getServersRegistry:()=>[server],saveServersRegistry:()=>{},getServerDir:()=>server.dir,resolveSafePath:(relative,base)=>path.resolve(base,relative),isBlockedPath:()=>false,isMinecraftRunning:async()=>false,loadInstalledIndex:()=>({}),requireAuth:(_req,_res,next)=>next()});
  const listener=app.listen(0,'127.0.0.1');await new Promise(resolve=>listener.once('listening',resolve));
  const base=`http://127.0.0.1:${listener.address().port}`,headers={'x-fixture-auth':'yes','x-server-id':'fixture','Content-Type':'application/json'};
  try{

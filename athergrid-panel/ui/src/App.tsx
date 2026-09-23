@@ -846,35 +846,33 @@ function ServerHub({
                     Open server
                     <ChevronRight size={16} />
                   </Button>
-                  {!s.isDefault && (
-                    <IconButton
-                      label={`Delete ${s.name}`}
-                      onClick={() =>
-                        act({
-                          title: `Delete ${s.name}?`,
-                          description:
-                            "This stops and removes the server and all its files. Download a backup first. Type the server name to confirm.",
-                          fields: [{ name: "confirm", label: "Server name" }],
-                          danger: true,
-                          submit: "Delete server",
-                          onSubmit: (v) => {
-                            if (v.confirm !== s.name)
-                              throw new Error(
-                                "The server name does not match.",
-                              );
-                            return mutate(
-                              `/api/servers/${encodeURIComponent(s.id)}`,
-                              undefined,
-                              "DELETE",
+                  <IconButton
+                    label={`Delete ${s.name}`}
+                    onClick={() =>
+                      act({
+                        title: `Delete ${s.name}?`,
+                        description:
+                          "This stops and removes the server and all its files. Download a backup first. Type the server name to confirm.",
+                        fields: [{ name: "confirm", label: "Server name" }],
+                        danger: true,
+                        submit: "Delete server",
+                        onSubmit: (v) => {
+                          if (v.confirm !== s.name)
+                            throw new Error(
+                              "The server name does not match.",
                             );
-                          },
-                          after: resource.reload,
-                        })
-                      }
-                    >
-                      <X size={16} />
-                    </IconButton>
-                  )}
+                          return mutate(
+                            `/api/servers/${encodeURIComponent(s.id)}`,
+                            undefined,
+                            "DELETE",
+                          );
+                        },
+                        after: resource.reload,
+                      })
+                    }
+                  >
+                    <X size={16} />
+                  </IconButton>
                 </div>
               </Card>
             ))}
@@ -882,8 +880,8 @@ function ServerHub({
         )}
         {!resource.loading && !resource.error && !servers.length && (
           <Empty
-            title="No matching servers"
-            detail="Try another name, or create your first server."
+            title={allServers.length ? "No matching servers" : "No servers yet"}
+            detail={allServers.length ? "Try another name or filter." : "Create a server to get started."}
           />
         )}
         <footer className="hub-footer">

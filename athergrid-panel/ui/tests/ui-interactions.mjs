@@ -107,6 +107,7 @@ try {
   await screenshot('install-mobile');
   await clickText('Continue in browser');
   await until(`document.querySelector('.server-card')`);
+  assert.equal(await evaluate(`!!document.querySelector('[aria-label="Delete Survival Main"]')`), true, 'The original server must expose the same delete confirmation as other servers');
   assert.equal(await evaluate(`getComputedStyle(document.querySelector('.hub-content h1')).color`), 'rgb(24, 37, 46)');
   await screenshot('servers-mobile');
   await clickText('Open server');

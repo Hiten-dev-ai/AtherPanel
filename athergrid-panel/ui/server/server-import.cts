@@ -46,6 +46,8 @@ function keepManagedProperties(importedFile: string, currentFile: string, server
 export function registerServerImport(router: any, app: any, d: any,
   safety: ReturnType<typeof createSafety>, tasks: ReturnType<typeof createTaskStore>,
   onImported: (server: any) => void) {
+  if (typeof d.resolveSafePath !== "function" || typeof d.isBlockedPath !== "function")
+    throw new Error("The backend file safety adapter is unavailable.");
   const dataDir = path.join(d.panelDir, "data");
   const transferDir = path.join(dataDir, "transfers");
   const policyFile = path.join(dataDir, "upload-settings.json");
