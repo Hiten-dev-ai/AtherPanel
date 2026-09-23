@@ -7,10 +7,11 @@ import {
   File,
   Folder,
   Home,
+  PackageOpen,
   Save,
   Upload,
 } from "lucide-react";
-import { api, apiUrl, base64, bytes, date, mutate, useResource } from "../api";
+import { api, apiUrl, bytes, date, mutate, useResource } from "../api";
 import type { FileItem, FileList } from "../types";
 import {
   Button,
@@ -44,6 +45,32 @@ export function useDirty(dirty: boolean) {
     };
   }, [dirty]);
 }
+type ImportPreview = {
+  root: string; files: number; unpackedBytes: number; topLevel: string[];
+  skipped: string[]; sourceSoftware: string; version: string; warnings: string[];
+};
+type ImportTask = { state: "queued" | "running" | "complete" | "failed"; phase: string; detail: string; progress: number | null };
+function sendFile(url: string, file: globalThis.File, progress: (percent: number) => void): Promise<any> {
+  return new Promise((resolve, reject) => {
+    const request = new XMLHttpRequest();
+    request.open("POST", apiUrl(url));
+    request.withCredentials = true;
+    request.setRequestHeader("Content-Type", file.name.toLowerCase().endsWith(".zip") && url.includes("server-import") ? "application/zip" : "application/octet-stream");
+    request.upload.onprogress = (event) => {
+      if (event.lengthComputable) progress(Math.round(event.loaded / event.total * 100));
+    };
+    request.onerror = () => reject(new Error("The upload connection failed."));
+    request.onload = () => {
+      let result: any;
+      try { result = JSON.parse(request.responseText); }
+      catch { result = {}; }
+      if (request.status === 401) window.dispatchEvent(new Event("session-expired"));
+      if (request.status < 200 || request.status >= 300) reject(new Error(result.error || `Upload failed (${request.status}).`));
+      else resolve(result);
+    };
+    request.send(file);
+  });
+}
 export default function Files() {
   const initial = new URLSearchParams(location.hash.split("?")[1]);
   const [path, setPath] = useState(initial.get("path") || ""),
@@ -57,12 +84,29 @@ export default function Files() {
       mode: "copy" | "move";
       items: string[];
     } | null>(null),
-    [uploading, setUploading] = useState(false);
+    [uploading, setUploading] = useState(false),
+    [uploadProgress, setUploadProgress] = useState(0),
+    [importView, setImportView] = useState<{ token: string; preview: ImportPreview; task?: ImportTask } | null>(null),
+    [importBusy, setImportBusy] = useState(false),
+    [importError, setImportError] = useState("");
   const resource = useResource<FileList>(
       `/api/files/list?path=${encodeURIComponent(path)}`,
     ),
     upload = useRef<HTMLInputElement>(null),
+    folderUpload = useRef<HTMLInputElement>(null),
+    zipUpload = useRef<HTMLInputElement>(null),
     { act, toast, run } = useUI();
+  useEffect(() => {
+    if (!importView?.task || !["queued", "running"].includes(importView.task.state)) return;
+    const timer = window.setInterval(async () => {
+      try {
+        const result = await api<{ task: ImportTask }>(`/api/v2/server-import/status?token=${encodeURIComponent(importView.token)}`);
+        setImportView((current) => current?.token === importView.token ? { ...current, task: result.task } : current);
+        if (result.task?.state === "complete") void resource.reload();
+      } catch (error) { setImportError((error as Error).message); }
+    }, 2000);
+    return () => window.clearInterval(timer);
+  }, [importView?.token, importView?.task?.state]);
   useEffect(() => {
     setSelected([]);
     setQuery(
@@ -130,32 +174,55 @@ export default function Files() {
       },
     });
   }
-  async function uploadFiles(files: FileList | globalThis.FileList | null) {
-    if (!files || !("length" in files)) return;
+  async function uploadFiles(files: globalThis.FileList | null, folder = false) {
+    if (!files?.length) return;
     setUploading(true);
+    setUploadProgress(0);
+    let batchId = "";
     try {
-      for (const file of Array.from(files)) {
-        if (file.size > 35 * 1024 * 1024)
-          throw new Error(`${file.name} exceeds the 35 MB upload limit.`);
-        if (
-          resource.data?.items.some((x) => x.name === file.name) &&
-          !window.confirm(`Replace existing ${file.name}?`)
-        )
-          continue;
-        await mutate("/api/files/upload", {
-          path,
-          filename: file.name,
-          contentBase64: await base64(file),
-        });
+      const chosen = Array.from(files).filter((file) => folder ||
+        !resource.data?.items.some((item) => item.name === file.name) ||
+        window.confirm(`Replace existing ${file.name}?`));
+      if (!chosen.length) return;
+      if (folder || chosen.length > 1) {
+        if (chosen.length > 20_000) throw new Error("Choose no more than 20,000 files at once.");
+        const batch = await mutate<{ batchId: string }>("/api/v2/files/upload-batch/start", { total: chosen.length });
+        batchId = batch.batchId;
       }
+      let done = 0;
+      for (const file of chosen) {
+        const relativePath = folder ? (file.webkitRelativePath || file.name).replaceAll("\\", "/") : file.name;
+        const parts = relativePath.split("/");
+        const filename = parts.pop() || "";
+        const destination = [path, ...parts].filter(Boolean).join("/");
+        const parameters = new URLSearchParams({ path: destination, filename, ...(batchId ? { batchId } : {}) });
+        await sendFile(`/api/v2/files/upload?${parameters}`, file,
+          (percent) => setUploadProgress(Math.round((done + percent / 100) / chosen.length * 100)));
+        done++;
+      }
+      if (batchId) await mutate("/api/v2/files/upload-batch/finish", { batchId });
       toast("Upload complete.");
     } catch (e) {
+      if (batchId) await mutate("/api/v2/files/upload-batch/abort", { batchId }).catch(() => {});
       toast((e as Error).message, "error");
     } finally {
       setUploading(false);
+      setUploadProgress(0);
       await resource.reload();
       if (upload.current) upload.current.value = "";
+      if (folderUpload.current) folderUpload.current.value = "";
     }
+  }
+  async function uploadServerZip(files: globalThis.FileList | null) {
+    const file = files?.[0];
+    if (!file) return;
+    if (!file.name.toLowerCase().endsWith(".zip")) { toast("Choose a ZIP archive.", "error"); return; }
+    setUploading(true); setUploadProgress(0); setImportError("");
+    try {
+      const result = await sendFile("/api/v2/server-import/upload", file, setUploadProgress);
+      setImportView(result);
+    } catch (error) { toast((error as Error).message, "error"); }
+    finally { setUploading(false); setUploadProgress(0); if (zipUpload.current) zipUpload.current.value = ""; }
   }
   return (
     <>
@@ -165,6 +232,20 @@ export default function Files() {
           ref={upload}
           hidden
           onChange={(e) => void uploadFiles(e.target.files)}
+        />
+        <input
+          type="file"
+          ref={folderUpload}
+          hidden
+          {...{ webkitdirectory: "", directory: "" }}
+          onChange={(e) => void uploadFiles(e.target.files, true)}
+        />
+        <input
+          type="file"
+          accept=".zip,application/zip"
+          ref={zipUpload}
+          hidden
+          onChange={(e) => void uploadServerZip(e.target.files)}
         />
       <ErrorBox error={resource.error} retry={resource.reload} />
       <Card className="file-manager">
@@ -221,6 +302,14 @@ export default function Files() {
           <button onClick={() => upload.current?.click()} disabled={uploading}>
             <Upload size={15} />
             Upload files
+          </button>
+          <button onClick={() => folderUpload.current?.click()} disabled={uploading}>
+            <Folder size={15} />
+            Upload folder
+          </button>
+          <button onClick={() => zipUpload.current?.click()} disabled={uploading}>
+            <PackageOpen size={15} />
+            Import server ZIP
           </button>
           <button onClick={() => create("directory")}>
             <Folder size={15} />
@@ -383,7 +472,7 @@ export default function Files() {
           />
         )}
         <div className="list-footer">
-          {uploading ? "Uploading…" : `${items.length} items`}
+          {uploading ? `Uploading ${uploadProgress}%` : `${items.length} items`}
         </div>
       </Card>
       {editor && (
@@ -403,6 +492,28 @@ export default function Files() {
           }}
         />
       )}
+      {importView && <Modal title="Import server ZIP" close={() => setImportView(null)} busy={importBusy}>
+        <div className="modal-body server-import-preview">
+          <p><strong>{importView.preview.sourceSoftware} {importView.preview.version}</strong> · {importView.preview.files} files · {bytes(importView.preview.unpackedBytes)} extracted</p>
+          <p>The bundled <code>server.jar</code> matches the installed version and build exactly.</p>
+          <p><strong>This replaces every active server file.</strong> The panel first creates a verified backup, then keeps the previous directory outside the active server path for rollback. The server must be stopped.</p>
+          {importView.preview.topLevel.length > 0 && <p className="muted">ZIP contents: {importView.preview.topLevel.slice(0, 12).join(", ")}{importView.preview.topLevel.length > 12 ? "…" : ""}</p>}
+          {importView.preview.warnings.map((warning) => <p className="muted" key={warning}>{warning}</p>)}
+          {importView.task && <div className="import-progress" role="status"><strong>{importView.task.phase}</strong>{importView.task.progress !== null && <progress max={100} value={importView.task.progress} />}{importView.task.detail && <p>{importView.task.detail}</p>}</div>}
+          <ErrorBox error={importError} />
+        </div>
+        <div className="modal-footer">
+          <Button onClick={() => setImportView(null)}>Close</Button>
+          {!importView.task && <Button kind="danger" busy={importBusy} onClick={async () => {
+            setImportBusy(true); setImportError("");
+            try {
+              await mutate("/api/v2/server-import/apply", { token: importView.token });
+              setImportView((current) => current ? { ...current, task: { state: "queued", phase: "Waiting for backup", detail: "", progress: null } } : current);
+            } catch (error) { setImportError((error as Error).message); }
+            finally { setImportBusy(false); }
+          }}>Back up and replace files</Button>}
+        </div>
+      </Modal>}
     </>
   );
 }

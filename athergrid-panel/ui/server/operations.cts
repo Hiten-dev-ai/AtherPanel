@@ -15,6 +15,8 @@ import { registerRecovery } from "./recovery.cjs";
 import { createSafety, registerSafety } from "./safety.cjs";
 import { registerPower } from "./power.cjs";
 import { registerNotifications } from "./notifications.cjs";
+import { createTaskStore, registerTaskFeed } from "./tasks.cjs";
+import { registerServerImport } from "./server-import.cjs";
 const exec = promisify(execFile);
 
 // Adapter boundary to the established operation service. All new routes are Hono.
@@ -23,6 +25,8 @@ function register(app: any, d: any) {
     dataDir = path.join(d.panelDir, "data"),
     stateFile = path.join(dataDir, "restart-state.json");
   fs.mkdirSync(dataDir, { recursive: true });
+  const tasks = createTaskStore(d.panelDir);
+  registerTaskFeed(app, d, tasks);
   const safety = createSafety(d);
   registerSafety(app, d, safety);
   registerNotifications(app, d);
@@ -744,6 +748,8 @@ function register(app: any, d: any) {
     }
     const job: UpdateJob = { phase: "checking", bytes: 0, total: 0, attempt: 1 };
     softwareJobs.set(s.id, job);
+    const task = tasks.begin("update", `Updating software - ${s.name}`, s.id, "Checking release");
+    tasks.update(task.id, { state: "running" });
     // Return immediately so a proxy timeout or mobile navigation cannot hide the result.
     void (async () => {
       let temp = "";
@@ -754,18 +760,30 @@ function register(app: any, d: any) {
       if (!release.updateAvailable || !release.download?.url)
         throw new Error("No newer compatible build is available.");
       job.phase = "downloading";
+      tasks.update(task.id, { phase: "Downloading software", progress: 0 });
+      let lastTaskReport = 0;
       const buffer = await downloadRelease(release.download, (bytes, total, attempt) => {
         Object.assign(job, { bytes, total, attempt });
+        if (Date.now() - lastTaskReport > 2000) {
+          lastTaskReport = Date.now();
+          tasks.update(task.id, { phase: attempt > 1 ? `Downloading software (attempt ${attempt})` : "Downloading software",
+            progress: total > 0 ? Math.min(80, Math.round(bytes / total * 80)) : null });
+        }
       });
       if (!d.isValidJarBuffer(buffer))
         throw new Error("Downloaded file is not a valid server JAR.");
       if (await d.isMinecraftRunning(s.serviceName))
         throw new Error("The server was started during the update. Stop it and retry.");
       job.phase = "backing-up";
-      await safety.checkpoint(s, "Before software update");
+      tasks.update(task.id, { phase: "Backing up current server", progress: 85 });
+      const backupTask = tasks.begin("backup", `Backing up before update - ${s.name}`, s.id, "Archiving current server");
+      tasks.update(backupTask.id, { state: "running" });
+      try { await safety.checkpoint(s, "Before software update"); tasks.complete(backupTask.id); }
+      catch (error) { tasks.fail(backupTask.id, (error as Error).message); throw error; }
       if (await d.isMinecraftRunning(s.serviceName))
         throw new Error("The server was started during the backup. Stop it and retry.");
       job.phase = "installing";
+      tasks.update(task.id, { phase: "Installing software", progress: 95 });
       const jar = path.join(s.dir, "server.jar");
       temp = path.join(s.dir, `.atherpanel-update-${crypto.randomUUID()}.jar`);
       fs.writeFileSync(temp, buffer, { flag: "wx" });
@@ -783,10 +801,12 @@ function register(app: any, d: any) {
       mark(s, `Updated ${state.software} to build ${state.build}`);
       job.phase = "complete";
       job.message = `${state.software} updated to build ${state.build}. Start the server to apply it.`;
+      tasks.complete(task.id, job.message);
       void d.sendPushNotification?.("Software updated", job.message, undefined, "/#server-settings/software");
     } catch (error) {
       job.phase = "failed";
       job.error = (error as Error).message;
+      tasks.fail(task.id, job.error);
       console.error("[Software update]", s.id, job.error);
       void d.sendPushNotification?.("Software update failed", `${s.name || s.id}: the update failed. Your existing JAR is retained if the download or backup failed.`, undefined, "/#server-settings/software");
     } finally {
@@ -799,7 +819,12 @@ function register(app: any, d: any) {
   });
 
   const issues = registerIssues(router, d, software);
-  registerPower(app, d, safety, { expectedStop: issues.expectedStop, completed: (s, action) => {
+  registerServerImport(router, app, d, safety, tasks, (server) => {
+    extensionCache.clear(); searchCache.clear(); softwareCache.clear();
+    issues.softwareChanged(server);
+    mark(server, "Server files imported");
+  });
+  registerPower(app, d, safety, tasks, { expectedStop: issues.expectedStop, completed: (s, action) => {
     if (action !== "stop") clear(s);
     snapshots.delete(s.id);
   } });

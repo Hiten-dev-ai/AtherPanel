@@ -4,10 +4,11 @@ import crypto = require("node:crypto");
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import type { createSafety } from "./safety.cjs";
+import type { createTaskStore } from "./tasks.cjs";
 const exec = promisify(execFile);
 type Job = { id: string; serverId: string; serverName: string; action: string; state: string; phase?: string; requestedAt: string; startedAt?: string; finishedAt?: string; error?: string; backup?: string };
 
-export function registerPower(app: any, d: any, safety: ReturnType<typeof createSafety>, events: { expectedStop: (s: any) => void; completed: (s: any, action: string) => void }) {
+export function registerPower(app: any, d: any, safety: ReturnType<typeof createSafety>, tasks: ReturnType<typeof createTaskStore>, events: { expectedStop: (s: any) => void; completed: (s: any, action: string) => void }) {
   const file = path.join(d.panelDir, "data", "power-jobs.json");
   let jobs: Job[] = [];
   try { jobs = JSON.parse(fs.readFileSync(file, "utf8")); } catch {}
@@ -36,14 +37,16 @@ export function registerPower(app: any, d: any, safety: ReturnType<typeof create
       return res.status(429).json({ error: "Five power actions are already queued for this server." });
     const job: Job = { id: crypto.randomUUID(), serverId: server.id, serverName: server.name, action, state: "queued", requestedAt: new Date().toISOString() };
     jobs.push(job); save();
+    const task = tasks.begin(action, `${action[0].toUpperCase()}${action.slice(1)} server - ${server.name}`, server.id);
     const work = (chains.get(server.id) || Promise.resolve()).then(async () => {
       let release: (() => void) | undefined;
       try {
-        job.phase = "waiting"; save();
+        job.phase = "waiting"; save(); tasks.update(task.id, { phase: "Waiting for other server operations" });
         await safety.wait(server.id);
         release = safety.acquire(server.id);
         if (!d.getServersRegistry().some((s: any) => s.id === server.id)) throw new Error("This server was deleted before the action started.");
         job.state = "running"; job.startedAt = new Date().toISOString(); job.phase = action === "start" ? "starting" : action === "stop" ? "stopping" : "restarting"; save();
+        tasks.update(task.id, { state: "running", phase: `${action === "start" ? "Starting" : action === "stop" ? "Stopping" : "Restarting"} server` });
         // Graceful power changes do not edit configuration or replace server data.
         // Risky mutations still require their own verified backup and share this gate.
         const running = await d.isMinecraftRunning(server.serviceName || "minecraft");
@@ -53,9 +56,11 @@ export function registerPower(app: any, d: any, safety: ReturnType<typeof create
         }
         job.state = "complete";
         events.completed(server, action);
+        tasks.complete(task.id, `Server ${action === "start" ? "started" : action === "stop" ? "stopped" : "restarted"}.`);
         void d.sendPushNotification?.("Server status", `${server.name}: ${action === "start" ? "started" : action === "stop" ? "stopped" : "restarted"}.`, undefined, "/#dashboard");
       } catch (error) {
         job.state = "failed"; job.error = (error as Error).message;
+        tasks.fail(task.id, job.error);
         void d.sendPushNotification?.("Server action failed", `${server.name}: ${action} failed. Open the panel for details.`, undefined, "/#dashboard");
       } finally {
         job.phase = job.state; job.finishedAt = new Date().toISOString(); release?.(); save();

@@ -15,6 +15,7 @@ Start here when working in this repository. This maps the source inspected and u
 | Backups, queued power, PWA/push, and September 22 fixes | [Reliability and interface changes](changes/2026-09-22-panel-reliability.md) |
 | Power delays, full-page creation, stable settings, notification inbox | [Panel refinement](changes/2026-09-22-panel-refinement.md) |
 | Compact ports, mobile power dialog, smoother motion, server deletion and address reuse | [September 23 follow-up](changes/2026-09-23-panel-ui.md) |
+| Server ZIP replacement, folder uploads, upload limits and shared task activity | [Import and transfers](changes/2026-09-23-import-and-transfers.md) |
 
 ## Most useful starting files
 
@@ -30,6 +31,7 @@ Start here when working in this repository. This maps the source inspected and u
 | Safety backups and queued power actions | [safety.cts](../athergrid-panel/ui/server/safety.cts), [power.cts](../athergrid-panel/ui/server/power.cts) |
 | PWA installation and device alerts | [PwaWelcome.tsx](../athergrid-panel/ui/src/PwaWelcome.tsx), [Notifications.tsx](../athergrid-panel/ui/src/Notifications.tsx) |
 | Notification inbox and read/dismiss state | [NotificationCenter.tsx](../athergrid-panel/ui/src/NotificationCenter.tsx), [notifications.cts](../athergrid-panel/ui/server/notifications.cts) |
+| Server ZIP import, binary uploads and task activity | [server-import.cts](../athergrid-panel/ui/server/server-import.cts), [server-import-zip.cts](../athergrid-panel/ui/server/server-import-zip.cts), [tasks.cts](../athergrid-panel/ui/server/tasks.cts) |
 | Gateway, API proxy, static assets | [ui/server/app.ts](../athergrid-panel/ui/server/app.ts) |
 | Marketing website work | [web/src/App.tsx](../web/src/App.tsx), currently a starter page |
 

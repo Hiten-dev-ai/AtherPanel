@@ -1,6 +1,7 @@
 import { Notifications as DeviceNotifications } from "../Notifications";
 import AISettings from "./AISettings";
 import EmailSettings from "./EmailSettings";
+import UploadSettings from "./UploadSettings";
 // Navigation geometry and category/detail flow adapted from DealFlow360-Team-711.
 import { useState, type FormEvent } from "react";
 import {
@@ -11,6 +12,7 @@ import {
   LockKeyhole,
   Monitor,
   Moon,
+  Upload,
   Palette,
   Save,
   SlidersHorizontal,
@@ -59,6 +61,7 @@ const groups = [
       ["users", "Users", "Manage panel access", Users],
       ["email", "Email delivery", "SMTP and password recovery", Bell],
       ["ai", "AI diagnosis", "Gemini and crash reports", SlidersHorizontal],
+      ["uploads", "Uploads", "File and ZIP size limits", Upload],
     ],
   },
 ] as const;
@@ -158,6 +161,8 @@ export default function Settings({
               <Notifications />
             ) : selected === "ai" && user.role === "Admin" ? (
               <AISettings />
+            ) : selected === "uploads" && user.role === "Admin" ? (
+              <UploadSettings />
             ) : selected === "email" && user.role === "Admin" ? (
               <EmailSettings />
             ) : selected === "users" && user.role === "Admin" ? (

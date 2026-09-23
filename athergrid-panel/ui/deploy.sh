@@ -46,8 +46,12 @@ ln -sfn "$root/current" "$adapter"
 if [ -d "$release/backend" ]; then
   # Optional backend payload contains only the explicitly reviewed operation files.
   (cd /srv/apps/athergrid-panel && sha256sum -c "$release/backend/expected.sha256")
-  install -o Hiten -g Hiten -m 644 "$release/backend/server.js" "$operations"
-  install -o Hiten -g Hiten -m 644 "$release/backend/namecom-dns.js" /srv/apps/athergrid-panel/namecom-dns.js
+  if [ -f "$release/backend/server.js" ]; then
+    install -o Hiten -g Hiten -m 644 "$release/backend/server.js" "$operations"
+  fi
+  if [ -f "$release/backend/namecom-dns.js" ]; then
+    install -o Hiten -g Hiten -m 644 "$release/backend/namecom-dns.js" /srv/apps/athergrid-panel/namecom-dns.js
+  fi
 fi
 python3 "$release/patch_operations.py" "$operations"
 node --check "$operations"

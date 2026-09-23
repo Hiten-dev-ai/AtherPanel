@@ -17,6 +17,9 @@ All paths in this table are under `athergrid-panel/ui/server/`.
 | [safety.cts](../../athergrid-panel/ui/server/safety.cts) | `createSafety`, `registerSafety`, `needsSafetyBackup`; per-server gates and verified archives before mutations |
 | [power.cts](../../athergrid-panel/ui/server/power.cts) | `registerPower`; immediate 202 responses, per-server serial power queue, terminal job history and alerts |
 | [notifications.cts](../../athergrid-panel/ui/server/notifications.cts) | `notificationStore`, `registerNotifications`; persisted alert inbox and per-account read/dismiss actions |
+| [tasks.cts](../../athergrid-panel/ui/server/tasks.cts) | `createTaskStore`, `registerTaskFeed`; shared persisted task feed for backups, transfers, updates and power actions |
+| [server-import.cts](../../athergrid-panel/ui/server/server-import.cts) | `registerServerImport`; streaming file/folder upload, upload policy, staged ZIP import and full directory swap |
+| [server-import-zip.cts](../../athergrid-panel/ui/server/server-import-zip.cts) | `inspectServerZip`, `extractServerZip`; JAR identity check and bounded ZIP extraction |
 | [releases.cts](../../athergrid-panel/ui/server/releases.cts) | `json`, `resolveRelease`, `downloadRelease`; publisher requests, download validation/checksums/retries |
 | [issues.cts](../../athergrid-panel/ui/server/issues.cts) | `registerIssues`, `redact`, `classifyIncident`; monitoring, incident records, AI configuration and diagnosis |
 | [recovery.cts](../../athergrid-panel/ui/server/recovery.cts) | `registerRecovery`; encrypted SMTP settings, connection verification, reset tokens and password recovery |
@@ -36,6 +39,10 @@ All paths in this table are under `athergrid-panel/ui/server/`.
 | `GET /api/v2/software/versions`, `POST /api/v2/servers/create` | `creation.cts` | Creation choices and server provisioning |
 | `GET /api/v2/power/jobs`, `POST /api/server/power` | `power.cts` | Job status/history and queued start, stop, restart; intercepts the older Express power handler |
 | `GET/POST /api/v2/notifications` | `notifications.cts` | Current account's inbox; `read` or `dismiss`, optionally targeting one notification ID |
+| `GET /api/v2/tasks` | `tasks.cts` | Shared task history for every signed-in panel user |
+| `GET/PATCH /api/v2/upload-settings` | `server-import.cts` | Admin-only file/ZIP size policy |
+| `/api/v2/files/upload`, `/api/v2/files/upload-batch/*` | `server-import.cts` | Binary streaming upload and one backup/task per folder or multi-file batch |
+| `/api/v2/server-import/{upload,apply,status}` | `server-import.cts` | Stage ZIP, validate, back up and replace stopped server files |
 | `/api/v2/issues`, `/api/v2/issues/:id`, `/api/v2/issues/:id/diagnose` | `issues.cts` | Reports, resolution/reopening, diagnosis |
 | `/api/v2/ai-settings`, `/api/v2/ai-settings/verify` | `issues.cts` | AI configuration and verification |
 | `/api/v2/email-settings`, `/api/v2/email-settings/verify` | `recovery.cts` | SMTP configuration and connection verification |
@@ -77,6 +84,8 @@ The older creation/update/power implementations remain in this file, but their o
 `registerSafety` runs before API mutations. File edits, extension changes, configuration, ports, world changes, player actions, restore, domain changes, identity edits, server deletion, and non-read-only console commands require a verified snapshot. Hardware allocation edits only change the systemd unit: `hardware-logs.js` saves its original contents for rollback and skips the expensive world archive. Power and software jobs acquire the same per-server gate explicitly. Manual backups share the gate. A failed snapshot prevents the requested mutation. See [backup contents and recovery](../changes/2026-09-22-panel-reliability.md#safety-backups-and-recovery).
 
 Routine graceful start/stop/restart holds the gate but does not archive the server. Already-satisfied start/stop requests complete without a redundant systemctl command. The queue reports waiting/starting/stopping/restarting phases; command failure is preserved in job history. Software replacement and other risky mutations still require their verified snapshots. See [power delay diagnosis](../changes/2026-09-22-panel-refinement.md#power-queue).
+
+The React Files page now uploads raw binary to `/api/v2/files/upload`; this retains the safety backup gate. Multi-file and folder uploads create one verified backup before the batch and preserve browser-provided folder paths within the selected server directory. The legacy base64 `/api/files/upload` remains for older clients. ZIP import requires a matching installed `server.jar` SHA-256, `server.properties`, and a stopped server. It creates a verified archive, extracts into a sibling staging directory, then renames the whole active server directory out of the way and installs the new directory. It preserves panel-owned `.athergrid_*` files, EULA, and managed port/RCON settings. The old full directory remains under `.atherpanel-preimport-*` beside the server root. See [the import contract and recovery path](../changes/2026-09-23-import-and-transfers.md).
 
 `sendPushNotification` records the same real event through `notificationStore` before attempting device delivery. The inbox retains the latest 200 events globally with their active recipient account IDs. Read/clear changes affect only the requesting account. Existing push history is not backfilled. Inbox actions never subscribe/unsubscribe a device.
 

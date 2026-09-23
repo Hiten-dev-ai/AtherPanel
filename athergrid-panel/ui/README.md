@@ -27,7 +27,7 @@ scp deploy.sh athergrid:/tmp/atherpanel-react-deploy.sh
 ssh athergrid sudo bash /tmp/atherpanel-react-deploy.sh
 ```
 
-Releases and rollback copies are stored under `/srv/apps/athergrid-panel-ui/`. Normally the deployment patches the adapter registration in the existing backend. An optional `backend/` payload supports reviewed `server.js` and `namecom-dns.js` replacements, guarded by hashes of the current deployed files in `backend/expected.sha256`. Both panel services restart; Minecraft is not restarted. Deploy automatically rolls back routing and backend code on a failed health check. Back up game data and panel runtime/configuration before risky deployment changes.
+Releases and rollback copies are stored under `/srv/apps/athergrid-panel-ui/`. Normally the deployment patches the adapter registration in the existing backend. An optional `backend/` payload installs only the reviewed files present there (`server.js` and/or `namecom-dns.js`), guarded by hashes of the current deployed files in `backend/expected.sha256`. Both panel services restart; Minecraft is not restarted. Deploy automatically rolls back routing and backend code on a failed health check. Back up game data and panel runtime/configuration before risky deployment changes.
 
 SMTP is configured by an Admin under **Settings → Email delivery**. Credentials are encrypted at rest using the separately stored `data/smtp.key`. Retain that key together with `data/smtp.json` in protected backups. Users must save an email address in their profile. Reset links expire after 15 minutes, are stored only as hashes, and invalidate previous sessions when used. The connection verification button does not send email.
 

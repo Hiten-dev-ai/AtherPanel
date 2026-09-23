@@ -7,6 +7,7 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url), express = require('../../node_modules/express');
 const { createSafety, registerSafety, needsSafetyBackup } = require('../dist-server/safety.cjs');
 const { registerPower } = require('../dist-server/power.cjs');
+const { createTaskStore } = require('../dist-server/tasks.cjs');
 const sleep = ms => new Promise(r=>setTimeout(r,ms));
 function fixture(t) {
   const root=fs.mkdtempSync(path.join(os.tmpdir(),'atherpanel-safety-'));
@@ -35,12 +36,12 @@ test('A failed backup blocks mutations, resumes saving, and releases the gate',a
   try {const response=await fetch(`http://127.0.0.1:${listener.address().port}/api/files/save`,{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});assert.equal(response.status,409);assert.match((await response.json()).error,/no change was applied/);assert.equal(changed,false);assert.deepEqual(calls,['save-off','save-all flush','save-on']);assert.equal(safety.busy(server.id),false);}finally{await new Promise(r=>listener.close(r));}
 });
 test('Power returns 202 immediately, waits for mutations, preserves order, skips full backups and reports command errors',async t=>{
-  const {d}=fixture(t),app=express();app.use(express.json());const safety=createSafety(d),calls=[];
+  const {root,d}=fixture(t),app=express();app.use(express.json());const safety=createSafety(d),tasks=createTaskStore(root),calls=[];
   const resume=safety.acquire('one');let backups=0,running=false;
   safety.checkpoint=async()=>{backups++;throw Error('Routine power must not archive the server');};
   d.isMinecraftRunning=async()=>running;
   d.powerExec=async(_cmd,args)=>{if(args[1]==='restart')throw Error('systemctl failed');calls.push(args[1]);running=args[1]==='start';};
-  registerPower(app,d,safety,{expectedStop:()=>{},completed:()=>{}});
+  registerPower(app,d,safety,tasks,{expectedStop:()=>{},completed:()=>{}});
   const listener=app.listen(0,'127.0.0.1');await new Promise(r=>listener.once('listening',r));const base=`http://127.0.0.1:${listener.address().port}`;
   const post=action=>fetch(base+'/api/server/power',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action})});
   try {
@@ -51,6 +52,7 @@ test('Power returns 202 immediately, waits for mutations, preserves order, skips
     assert.deepEqual(calls,['start','stop','start']);assert.equal(jobs.length,3);
     await post('restart');for(let i=0;i<100;i++){jobs=(await fetch(base+'/api/v2/power/jobs').then(r=>r.json())).jobs;if(jobs.at(-1).state==='failed')break;await sleep(10);}
     assert.equal(jobs.at(-1).state,'failed');assert.deepEqual(calls,['start','stop','start']);assert.equal(backups,0);
+    assert.ok(tasks.list().some(task=>task.kind==='restart'&&task.state==='failed'));
     await post('start');for(let i=0;i<100;i++){jobs=(await fetch(base+'/api/v2/power/jobs').then(r=>r.json())).jobs;if(jobs.at(-1).state==='complete')break;await sleep(10);}
     assert.deepEqual(calls,['start','stop','start'],'Already running start is a no-op');
   } finally {resume();await new Promise(r=>listener.close(r));}

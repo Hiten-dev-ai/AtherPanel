@@ -492,7 +492,7 @@ async function detectRuntimeMinecraftVersion(srv) {
 // -------------------------------------------------------------
 // Auth Routes
 // -------------------------------------------------------------
-require('./ui/dist-server/operations.cjs')(app, { panelDir: __dirname, accounts, requireAuth, getServerContext, getServerDir, getServersRegistry, saveServersRegistry, getMemoryAllocation, isMinecraftRunning, executeRcon, getSoftwareState, saveSoftwareState, acquireLock, releaseLock, isValidJarBuffer, loadInstalledIndex, provisionNamecomDns, sendPushNotification });
+require('./ui/dist-server/operations.cjs')(app, { panelDir: __dirname, accounts, requireAuth, getServerContext, getServerDir, getServersRegistry, saveServersRegistry, getMemoryAllocation, resolveSafePath, isBlockedPath, isMinecraftRunning, executeRcon, getSoftwareState, saveSoftwareState, acquireLock, releaseLock, isValidJarBuffer, loadInstalledIndex, provisionNamecomDns, sendPushNotification });
 
 app.post('/api/auth/login', checkLoginRateLimit, (req, res) => {
   const { username, password, rememberMe = true } = req.body || {};

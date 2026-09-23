@@ -29,7 +29,7 @@ Current sidebar pages are Dashboard, Console, Server settings, Resources, Files,
 | Incidents, diagnosis, reported problems, online players | [pages/Issues.tsx](../../athergrid-panel/ui/src/pages/Issues.tsx) | `/api/v2/issues*`, `/api/v2/online-players`; embedded on the dashboard |
 | Live console | [pages/Console.tsx](../../athergrid-panel/ui/src/pages/Console.tsx) | `/api/v2/console/{stream,tail,command}`; SSE and command history |
 | Resource charts | [pages/Resources.tsx](../../athergrid-panel/ui/src/pages/Resources.tsx) | `useMetrics()` |
-| File list, editor, uploads, copy/move, dirty-state handling | [pages/Files.tsx](../../athergrid-panel/ui/src/pages/Files.tsx) | `/api/files/*`; exports shared `useDirty` |
+| File list, editor, file/folder uploads, server ZIP import, copy/move, dirty-state handling | [pages/Files.tsx](../../athergrid-panel/ui/src/pages/Files.tsx) | `/api/files/*`, `/api/v2/files/*`, `/api/v2/server-import/*`; exports shared `useDirty` |
 | Installed extensions, marketplace, project detail, plugin settings | [pages/Extensions.tsx](../../athergrid-panel/ui/src/pages/Extensions.tsx) | v2 marketplace/extension reads plus existing plugin, mod, Modrinth, and plugin-config APIs |
 | Server settings category/detail flow | [pages/ServerSettings.tsx](../../athergrid-panel/ui/src/pages/ServerSettings.tsx) | Owns `Identity`, `SoftwareUpdates`; delegates other categories to `Management`/`Extensions` |
 | Server name, icon, MOTD | `Identity` in [ServerSettings.tsx](../../athergrid-panel/ui/src/pages/ServerSettings.tsx) | `/api/v2/identity`, `/api/v2/icon` |
@@ -41,9 +41,10 @@ Current sidebar pages are Dashboard, Console, Server settings, Resources, Files,
 | Account, password, preferences, theme, users, notifications | [pages/Settings.tsx](../../athergrid-panel/ui/src/pages/Settings.tsx) | `/api/account`, `/api/users*`, `/api/push/*` |
 | SMTP setup and verification | [pages/EmailSettings.tsx](../../athergrid-panel/ui/src/pages/EmailSettings.tsx) | `/api/v2/email-settings*`; rendered by `Settings` |
 | Gemini settings and verification | [pages/AISettings.tsx](../../athergrid-panel/ui/src/pages/AISettings.tsx) | `/api/v2/ai-settings*`; rendered by `Settings` |
+| File and ZIP upload limits | [pages/UploadSettings.tsx](../../athergrid-panel/ui/src/pages/UploadSettings.tsx) | `/api/v2/upload-settings`; Admin-only category in `Settings` |
 | Forgot/reset password | [pages/Recovery.tsx](../../athergrid-panel/ui/src/pages/Recovery.tsx) | `/api/v2/auth/{forgot-password,reset-password}` |
 
-Server settings categories: `identity`, `properties`, `plugin-configs`, `software`, `hardware`, `ports`. Account settings categories: `profile`, `security`, `notifications`, `appearance`, `preferences`, `users`, `email`, `ai`.
+Server settings categories: `identity`, `properties`, `plugin-configs`, `software`, `hardware`, `ports`. Account settings categories: `profile`, `security`, `notifications`, `appearance`, `preferences`, `users`, `email`, `ai`, `uploads`.
 
 ## Reusable UI and support files
 
@@ -58,7 +59,7 @@ Server settings categories: `identity`, `properties`, `plugin-configs`, `softwar
 | [scrollLock.ts](../../athergrid-panel/ui/src/scrollLock.ts) | Reference-counted scroll locking shared by dialogs, menus, and selects; preserves layout width and scroll position |
 | [PlayerFace.tsx](../../athergrid-panel/ui/src/PlayerFace.tsx) | Minecraft face image with initials fallback; used by player rows |
 | [Notifications.tsx](../../athergrid-panel/ui/src/Notifications.tsx) | VAPID subscription/unsubscription in settings, subscription reattachment on login, power-job polling and completion/failure toasts |
-| [NotificationCenter.tsx](../../athergrid-panel/ui/src/NotificationCenter.tsx) | Bell opens inbox drawer; all/unread/priority filters, date groups, per-account read/clear, link to notification settings |
+| [NotificationCenter.tsx](../../athergrid-panel/ui/src/NotificationCenter.tsx) | Bell opens inbox drawer; alert filters plus a shared Tasks category with progress and terminal states |
 | [PwaWelcome.tsx](../../athergrid-panel/ui/src/PwaWelcome.tsx), [pwa.ts](../../athergrid-panel/ui/src/pwa.ts) | Install-event capture, logged-in install page and standalone detection |
 | [ServerAvatar.tsx](../../athergrid-panel/ui/src/ServerAvatar.tsx), [icon.ts](../../athergrid-panel/ui/src/icon.ts) | Server avatars and icon input processing |
 | [SoftwareIcon.tsx](../../athergrid-panel/ui/src/SoftwareIcon.tsx) | Software branding; assets and attribution in [public/icons/software/](../../athergrid-panel/ui/public/icons/software/) |

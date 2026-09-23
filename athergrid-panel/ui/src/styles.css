@@ -4904,7 +4904,22 @@ dialog:has(.editor-body) .modal-footer {
 .notification-center-filters { padding: 0 24px 16px; border-bottom: 1px solid var(--border); }
 .notification-center-filters .tabs { width: 100%; }
 .notification-center-filters .tabs > button { flex: 1; }
+.notification-center-filters .tabs { overflow-x: auto; }
 .notification-center-list { flex: 1; overflow: auto; min-height: 0; overscroll-behavior: contain; padding: 0 24px 24px; }
+.task-entry { display: flex; gap: 12px; padding: 18px 0; border-bottom: 1px solid var(--border); }
+.task-icon { width: 34px; height: 34px; flex: 0 0 34px; display: grid; place-items: center; border-radius: 50%; background: var(--surface-raised); color: var(--text-muted); }
+.task-icon.running { color: var(--accent); background: var(--accent-soft); }
+.task-icon.complete { color: var(--accent); }
+.task-icon.failed { color: var(--danger); }
+.task-copy { flex: 1; min-width: 0; }
+.task-copy h3 { margin: 6px 0; font-size: 13px; overflow-wrap: anywhere; }
+.task-copy p { margin: 0; font-size: 12px; line-height: 1.55; color: var(--text-muted); overflow-wrap: anywhere; }
+.task-copy progress, .import-progress progress { display: block; width: 100%; height: 6px; margin-top: 12px; accent-color: var(--accent); }
+.server-import-preview { display: grid; gap: 12px; }
+.server-import-preview p { margin: 0; line-height: 1.6; }
+.server-import-preview code { font-size: 0.9em; }
+.import-progress { border: 1px solid var(--border); background: var(--surface-raised); border-radius: 12px; padding: 14px; }
+.import-progress strong { font-size: 13px; }
 .notification-day { color: var(--text-muted); font-size: 11px; font-weight: 600; margin: 24px 0 12px; }
 .notification-entry { display: flex; gap: 12px; padding: 16px 0; border-bottom: 1px solid var(--border); }
 .notification-kind { display: grid; place-items: center; width: 32px; height: 32px; flex-shrink: 0; border-radius: 10px; color: var(--text-muted); background: var(--surface-raised); }
