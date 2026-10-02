@@ -18,6 +18,8 @@ The shared upload receiver in [server-import.cts](../../athergrid-panel/ui/serve
 
 ## Live deployment
 
+The full browser script passed once; later reruns intermittently failed its existing console viewport/autoscroll assertions. The focused `ATHERPANEL_FILES_ONLY=1` mode isolates these file regressions; console behavior was not changed by this work. Browser cleanup explicitly closes the owned profile through CDP.
+
 UI release: `/srv/apps/athergrid-panel-ui/releases/20261002-091235`. Code/routing rollback: `/srv/apps/athergrid-panel-ui/backups/20261002-091235`. Protected panel runtime/configuration backup: `/srv/apps/athergrid-panel-deploy-backups/files-20261002T091235Z/panel-runtime.tar.gz`; existing server recovery snapshots remain available.
 
 Public health passed and public HTML matched the deployed release. Authenticated searches across Pixelplop returned `plugins/CoreProtect/database.db` and `server.properties`, with no truncation or unreadable folders (approximately 5.7s and 1.8s respectively). Anonymous search returned 401 and an unknown server returned 404. The deployed search and gateway/upload regression tests also passed on the VPS using isolated temporary files and a fixture safety adapter; they did not upload into the live Minecraft root.

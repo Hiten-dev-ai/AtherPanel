@@ -61,6 +61,8 @@ Useful test files:
 
 For a documentation-only change, check local links and source/command accuracy. Build and application tests are relevant when application behavior changes; historical passing checks do not establish the current live state.
 
+For the focused Files browser flow, set `ATHERPANEL_FILES_ONLY=1` before running `ui/tests/ui-interactions.mjs`; it stops after nested search/actions and mixed empty-file folder uploads. The runner closes its own browser through CDP and ends fixture streams before removing its temporary profile.
+
 ## Configuration lookup
 
 This is a name/location index. Obtain actual values from the appropriate environment or runtime settings, rather than copying them into documentation.

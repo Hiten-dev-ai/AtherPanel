@@ -90,7 +90,7 @@ const http = createServer(async (req, res) => {
 await new Promise(resolve => http.listen(0, '127.0.0.1', resolve));
 const profile = await mkdtemp(path.join(tmpdir(), 'atherpanel-ui-check-'));
 const browser = spawn(process.env.CHROME_PATH || 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe', ['--headless=new', '--remote-debugging-port=0', '--no-first-run', '--no-default-browser-check', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', `--user-data-dir=${profile}`, 'about:blank'], { windowsHide: true, stdio: 'ignore' });
-let ws;
+let ws, closeBrowser;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 try {
   let port;
@@ -111,6 +111,7 @@ try {
     if(msg.method==='Runtime.consoleAPICalled'&&msg.params.type==='error')runtimeErrors.push(msg.params.args.map(arg=>arg.value||arg.description).join(' '));
   });
   const call = (method, params = {}) => new Promise((resolve, reject) => { const id = ++seq; pending.set(id, { resolve, reject }); ws.send(JSON.stringify({ id, method, params })); });
+  closeBrowser = () => call('Browser.close');
   await call('Runtime.enable');
   await call('Page.bringToFront');
   const evaluate = async expression => {
@@ -242,6 +243,10 @@ try {
   assert.equal(apiCalls.some(c=>c.path==='/api/v2/files/upload-batch/abort'),false);
   await evaluate(`document.querySelector('[aria-label="Server root"]').click()`);
   await until(`document.querySelector('.files-toolbar .search input').value==='' && document.querySelector('.file-name[title="server.properties"]')`);
+  if (process.env.ATHERPANEL_FILES_ONLY === '1') {
+    assert.deepEqual(runtimeErrors, [], 'No file-flow runtime errors');
+    console.log('PASS: nested Files search, distinct paths, edit/download/rename, empty-file folder XHR and browse restoration. Mobile/desktop, no runtime errors.');
+  } else {
   await evaluate(`location.hash='server-settings/software'`);
   await until(`document.querySelector('.software-heading img')`);
   assert.equal(await evaluate(`document.body.textContent.includes('Fixed software')`), false);
@@ -400,7 +405,11 @@ try {
   assert.equal(await evaluate(`document.documentElement.scrollWidth <= innerWidth`), true);
   assert.deepEqual(runtimeErrors,[],'No uncaught exceptions or console errors');
   console.log('PASS: recursive Files search, duplicate-path edit/download/rename, empty-file folder upload and browse restoration; console replies/SSE/filters, restart states, creation, notifications, settings, marketplace and navigation. Headless Edge, local fixtures, 390px/1366px/1720px, no runtime errors.');
+  }
 } finally {
+  if (ws?.readyState === WebSocket.OPEN) await Promise.race([
+    closeBrowser().catch(() => {}), sleep(1000),
+  ]);
   if (ws && ws.readyState !== WebSocket.CLOSED) await new Promise(resolve => {
     const timeout = setTimeout(resolve, 1000);
     ws.addEventListener('close', () => { clearTimeout(timeout); resolve(); }, { once: true });
