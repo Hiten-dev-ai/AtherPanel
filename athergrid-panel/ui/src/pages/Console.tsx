@@ -1,9 +1,11 @@
 import { Select } from "../Select";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ArrowDown, ChevronRight, Terminal, X } from "lucide-react";
-import { api, apiUrl, mutate } from "../api";
+import { api, apiUrl } from "../api";
 import { Button, ErrorBox, IconButton, SearchInput, useUI } from "../ui";
 import { useMetrics } from "../metrics";
+type ConsoleLine = { text: string; kind: "log" | "command" | "response" | "notice" | "error" };
+const logLines = (lines: string[]): ConsoleLine[] => lines.map(text => ({ text, kind: "log" }));
 const presets = [
   ["help", "List available commands"],
   ["list", "Show connected players"],
@@ -24,8 +26,8 @@ export default function Console({
   wrap: boolean;
 }) {
   const status = useMetrics(),
-    online = !!status.data?.online;
-  const [lines, setLines] = useState<string[]>([]),
+    online = !!status.data?.online && !status.connection.transitioning;
+  const [lines, setLines] = useState<ConsoleLine[]>([]),
     [query, setQuery] = useState(""),
     [level, setLevel] = useState("all"),
     [auto, setAuto] = useState(true),
@@ -61,8 +63,8 @@ export default function Console({
       lastLog.current = next;
       setLines((prev) =>
         (initial && old.length === 0
-          ? next
-          : [...prev, ...next.slice(overlap)]
+          ? [...logLines(next), ...prev.filter(line => line.kind !== "log")]
+          : [...prev, ...logLines(next.slice(overlap))]
         ).slice(-1500),
       );
     }
@@ -81,7 +83,7 @@ export default function Console({
           if (data.type === "initial") merge(data.lines, true);
           else {
             lastLog.current = [...lastLog.current, ...data.lines].slice(-500);
-            setLines((prev) => [...prev, ...data.lines].slice(-1500));
+            setLines((prev) => [...prev, ...logLines(data.lines)].slice(-1500));
           }
         }
       } catch {}
@@ -129,46 +131,64 @@ export default function Console({
     if (auto && viewport.current)
       viewport.current.scrollTop = viewport.current.scrollHeight;
   }, [lines, auto, query, level]);
+  useEffect(() => {
+    const node = viewport.current;
+    if (!auto || !node) return;
+    const observer = new ResizeObserver(() => { node.scrollTop = node.scrollHeight; });
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [auto]);
   async function send(e: FormEvent) {
     e.preventDefault();
     const text = command.trim().replace(/^\//, "");
     if (!text || pending || !online) return;
+    if (text.length > 1000 || /[\r\n\0]/.test(text)) {
+      toast("Enter a single command of at most 1000 characters.", "error");
+      return;
+    }
     setPending(true);
+    setAuto(true);
+    setCommand("");
+    setLines(prev => [...prev, { text: "> " + text, kind: "command" as const }].slice(-1500));
     try {
-      const r = await mutate<{ response?: string }>("/api/v2/console/command", {
-        command: text,
+      // Console reads should not invalidate every unrelated resource cache.
+      const r = await api<{ response: string; notice?: string }>("/api/v2/console/command", {
+        method: "POST", body: JSON.stringify({ command: text }),
       });
       history.current = [
         text,
         ...history.current.filter((c) => c !== text),
       ].slice(0, 50);
       position.current = -1;
-      setCommand("");
       setLines((prev) =>
         [
           ...prev,
-          "> " + text,
-          ...(r.response || "Command accepted.").split("\n"),
+          ...(r.response?.trim()
+            ? r.response.split(/\r?\n/).map(value => ({ text: value, kind: "response" as const }))
+            : [{ text: r.notice || "Command sent. The server returned no text; further output may appear in the live log.", kind: "notice" as const }]),
         ].slice(-1500),
       );
       setAuto(true);
     } catch (e) {
+      setCommand(text);
+      setLines(prev => [...prev, { text: (e as Error).message, kind: "error" as const }].slice(-1500));
       toast((e as Error).message, "error");
     } finally {
       setPending(false);
+      requestAnimationFrame(() => input.current?.focus());
     }
   }
   const visibleLines = lines.filter(
     (line) =>
       !(
-        /RCON (?:Listener|Client)|Thread RCON Client/.test(line) &&
-        /started|shutting down/.test(line)
+        line.kind === "log" && /RCON (?:Listener|Client)|Thread RCON Client/.test(line.text) &&
+        /started|shutting down/.test(line.text)
       ),
   );
   const filtered = visibleLines.filter(
     (l) =>
-      l.toLowerCase().includes(query.toLowerCase()) &&
-      (level === "all" || l.toLowerCase().includes(level)),
+      l.text.toLowerCase().includes(query.toLowerCase()) &&
+      (l.kind !== "log" || level === "all" || l.text.toLowerCase().includes(level)),
   );
   return (
     <div className="console-page">
@@ -215,16 +235,16 @@ export default function Console({
               <div
                 key={i}
                 className={
-                  /ERROR|SEVERE/.test(line)
+                  line.kind === "error" || /ERROR|SEVERE/.test(line.text)
                     ? "log-error"
-                    : /WARN/.test(line)
+                    : /WARN/.test(line.text)
                       ? "log-warn"
-                      : line.startsWith(">")
+                      : line.kind === "command"
                         ? "log-command"
-                        : ""
+                        : line.kind === "notice" ? "muted" : ""
                 }
               >
-                {line
+                {line.text
                   .replace(/\u001b\[[0-9;]*m/g, "")
                   .replace(/§[0-9a-fklmnor]/gi, "")}
               </div>
@@ -232,7 +252,7 @@ export default function Console({
           ) : (
             <span className="muted">
               {!online
-                ? "Server stopped. Start it to connect the console."
+                ? status.connection.transitioning ? `${status.connection.label} · console will reconnect when ready.` : "Server stopped. Start it to connect the console."
                 : lines.length
                   ? "No matching lines."
                   : "Connecting to the server console…"}
@@ -245,8 +265,8 @@ export default function Console({
             Jump to latest
           </button>
         )}
-        {!online && lines.length > 0 && (
-          <div className="console-offline">Server stopped · console paused</div>
+        {(!online || pending) && lines.length > 0 && (
+          <div className="console-offline" role="status">{pending ? "Sending command…" : `${status.connection.label} · console paused`}</div>
         )}
         <form className="command-form" onSubmit={send}>
           <div className="preset-anchor">
@@ -299,7 +319,7 @@ export default function Console({
             aria-label="Server command"
             disabled={!online || pending}
             placeholder={
-              online ? "Type a command…" : "Start the server to send commands"
+              online ? "Type a command…" : status.connection.transitioning ? `${status.connection.label}…` : "Start the server to send commands"
             }
             value={command}
             onChange={(e) => setCommand(e.target.value)}

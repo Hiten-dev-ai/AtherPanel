@@ -27,11 +27,13 @@ scp deploy.sh athergrid:/tmp/atherpanel-react-deploy.sh
 ssh athergrid sudo bash /tmp/atherpanel-react-deploy.sh
 ```
 
-Releases and rollback copies are stored under `/srv/apps/athergrid-panel-ui/`. Normally the deployment patches the adapter registration in the existing backend. An optional `backend/` payload installs only the reviewed files present there (`server.js` and/or `namecom-dns.js`), guarded by hashes of the current deployed files in `backend/expected.sha256`. Both panel services restart; Minecraft is not restarted. Deploy automatically rolls back routing and backend code on a failed health check. Back up game data and panel runtime/configuration before risky deployment changes.
+Releases and rollback copies are stored under `/srv/apps/athergrid-panel-ui/`. Normally the deployment patches the adapter registration in the existing backend. An optional `backend/` payload installs only the reviewed files present there (`server.js`, `namecom-dns.js`, `auto-backup.sh`), guarded by hashes of the current deployed files in `backend/expected.sha256`. Both panel services restart; Minecraft is not restarted. Deploy automatically rolls back routing and backend code on a failed health check. Back up game data and panel runtime/configuration before risky deployment changes. Use LF shell scripts and separately verify the selected managed service PID when it is not `minecraft.service`.
 
 SMTP is configured by an Admin under **Settings → Email delivery**. Credentials are encrypted at rest using the separately stored `data/smtp.key`. Retain that key together with `data/smtp.json` in protected backups. Users must save an email address in their profile. Reset links expire after 15 minutes, are stored only as hashes, and invalidate previous sessions when used. The connection verification button does not send email.
 
 New servers use the chosen engine and version, without substituting another server's JAR. Creation downloads and validates software before provisioning a dedicated systemd service. Icon/MOTD are included at creation and editable under **Server settings → Identity**. DNS failures are reported explicitly. A created server remains stopped until the user starts it.
+
+Creation/start automatically installs and pins the recommended Java runtime, preserving each server's hardware flags. Software settings displays installed/selected Java majors. Full safety snapshots use rsync with immutable previous-snapshot links; manual full backups compress after releasing the operation gate. Installed plugin/mod metadata reconciles in the background. See the [September 30 reliability record](../../docs/changes/2026-09-30-pixelplop-reliability.md) for recovery and live timings.
 
 ## Earlier verification (September 21)
 

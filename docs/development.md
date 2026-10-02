@@ -2,7 +2,7 @@
 
 [Documentation index](README.md)
 
-Commands below are based on the package scripts inspected on 2026-09-22. This is the ongoing runbook; dated build, test, and deployment evidence is in the [change notes](README.md#read-only-what-the-task-needs), including the [September 23 UI follow-up](changes/2026-09-23-panel-ui.md). The session's project instructions require shell commands to use `rtk`.
+Commands below are based on the package scripts inspected on 2026-09-30. This is the ongoing runbook; dated build, test, and deployment evidence is in the [change notes](README.md#read-only-what-the-task-needs), including the [Pixelplop reliability verification](changes/2026-09-30-pixelplop-reliability.md). The session's project instructions require shell commands to use `rtk`.
 
 ## Packages and setup order
 
@@ -24,6 +24,8 @@ For panel development:
 
 The Express process requires built `ui/dist-server/` modules at startup. Actual Minecraft operations use Linux facilities such as systemd, `/proc`, RCON, firewall commands, and server directories. The standalone website does not require that backend.
 
+Reliable incremental safety snapshots require `rsync` on the Linux host; absence falls back to slower verified tar archives. Automatic Java installation uses Debian/Ubuntu `apt-get`, `openjdk-<major>-jre-headless` packages and panel sudo permissions. It reports a missing/unavailable runtime rather than silently starting on an incompatible Java version. Keep deployment shell scripts as LF; `.gitattributes` enforces this for `.sh` files.
+
 ## Verification map
 
 | Check | What it covers | Command and directory |
@@ -37,18 +39,24 @@ The Express process requires built `ui/dist-server/` modules at startup. Actual 
 
 Useful test files:
 
+- [ui/tests/files.test.mjs](../athergrid-panel/ui/tests/files.test.mjs): recursive search, duplicate filenames, empty files, symlink containment, explicit search limits, and real HTTP empty/mixed folder uploads with backup and ZIP rejection checks.
+
 - [tests/operations.test.js](../athergrid-panel/tests/operations.test.js): extracted original handlers, temporary files, and VM fixtures.
+- [tests/file-save.test.js](../athergrid-panel/tests/file-save.test.js): atomic save, size limits and preserving the original file on failed rename.
+- [tests/rcon.test.js](../athergrid-panel/tests/rcon.test.js): empty TPS fallback on one connection, unchanged real/silent replies and RCON error cleanup.
 - [tests/client-requests.test.js](../athergrid-panel/tests/client-requests.test.js): selected-server scoping, third-party requests, expired sessions, and older tab behavior.
 - [ui/tests/gateway.test.mjs](../athergrid-panel/ui/tests/gateway.test.mjs): proxy payloads/cookies/server scope, origin rejection, errors, SSE, and built static assets.
 - [ui/tests/operations.test.mjs](../athergrid-panel/ui/tests/operations.test.mjs): Express/Hono adaptation, authentication, parsed JSON, identity, stopped-console restrictions, SMTP encryption.
+- [ui/tests/console.test.mjs](../athergrid-panel/ui/tests/console.test.mjs): multiline/no-text replies, invalid input, RCON errors and read-query/mutation snapshot classification.
 - [ui/tests/followup.test.mjs](../athergrid-panel/ui/tests/followup.test.mjs): incident redaction/classification, session persistence, inactivity expiry.
 - [ui/tests/software-update.test.mjs](../athergrid-panel/ui/tests/software-update.test.mjs): interrupted download retry, concurrent start protection, checksums, preserving the existing JAR on failure.
 - [ui/tests/download-resume.test.mjs](../athergrid-panel/ui/tests/download-resume.test.mjs): interrupted transfer resumed with HTTP Range and full-file checksum validation.
 - [ui/tests/safety-power.test.mjs](../athergrid-panel/ui/tests/safety-power.test.mjs): archive contents, backup failure blocking mutations, save-on cleanup, immediate queued responses, ordering and deduplication.
+- [ui/tests/reliability.test.mjs](../athergrid-panel/ui/tests/reliability.test.mjs): FIFO ownership, immutable before-images, complete backup/restore, compression outside the gate, Java selection/install/pinning, index reconciliation and truthful startup failure.
 - [ui/tests/notifications.test.mjs](../athergrid-panel/ui/tests/notifications.test.mjs): persistent inbox, account isolation, safe destinations, read/dismiss actions and authentication.
 - [tests/dns.test.js](../athergrid-panel/tests/dns.test.js), [tests/push.test.js](../athergrid-panel/tests/push.test.js): direct A/SRV provisioning, safe alias migration, subscription ownership and expired endpoint removal.
 - [tests/creation-orphans.test.mjs](../athergrid-panel/ui/tests/creation-orphans.test.mjs): preserves a previously deleted server directory outside its reusable address; `tests/dns.test.js` also covers exact A/SRV cleanup and deletion failure behavior.
-- [ui/tests/ui-interactions.mjs](../athergrid-panel/ui/tests/ui-interactions.mjs): standalone browser script, outside `npm test`; accepts `CHROME_PATH` and `ARTIFACT_DIR`, with a Windows Edge default.
+- [ui/tests/ui-interactions.mjs](../athergrid-panel/ui/tests/ui-interactions.mjs): standalone browser script, outside `npm test`; recursive file search, duplicate-path actions and empty-file folder XHR; console replies/SSE/filters, restart completion, plus layout/navigation checks. Accepts `CHROME_PATH` and `ARTIFACT_DIR` (outside the repository), with a Windows Edge default. Brings its tab forward for visible-page polling and checks runtime errors.
 - [tests/live-smoke.cjs](../athergrid-panel/tests/live-smoke.cjs): production-host smoke script using the service environment and authenticated reads. It is outside the default test suite and is not a local fixture test.
 
 For a documentation-only change, check local links and source/command accuracy. Build and application tests are relevant when application behavior changes; historical passing checks do not establish the current live state.
@@ -78,10 +86,10 @@ The release process targets the Linux VPS. Consult the actual script before a de
 | [ui/patch_operations.py](../athergrid-panel/ui/patch_operations.py) | Idempotent registration of the built Hono adapter plus persistent-session/account-preference patches in the existing operations deployment |
 | [athergrid-panel.service](../athergrid-panel/athergrid-panel.service) | Existing operations service at `/srv/apps/athergrid-panel`; reads its `.env` |
 | [scripts/deploy-workspace.sh](../athergrid-panel/scripts/deploy-workspace.sh), [scripts/deploy-refinement.sh](../athergrid-panel/scripts/deploy-refinement.sh) | Earlier operations/older-UI deployment scripts |
-| [auto-backup.sh](../athergrid-panel/auto-backup.sh) | Archives selected world/configuration directories and prunes matching archives older than seven days |
+| [auto-backup.sh](../athergrid-panel/auto-backup.sh) | Full-root archive helper with explicit exclusions, verification, atomic final filename and seven-day retention; manual panel backups use `backups.cts` |
 | [scripts/build-icons.ps1](../athergrid-panel/scripts/build-icons.ps1), [generate-icons.js](../athergrid-panel/generate-icons.js) | Icon-generation tooling |
 
-The React deployment script uses `/srv/apps/athergrid-panel-ui/releases/`, `backups/`, and `current`; links `/srv/apps/athergrid-panel/ui` to the current release; and writes `athergrid-panel-ui.service`. It restarts both panel services and verifies that the Minecraft service PID did not change. Nginx is pointed at 5057. Normally it patches the existing operations registration. An optional archive `backend/` payload can contain reviewed `server.js` and `namecom-dns.js` replacements plus `expected.sha256` for the existing deployed files. The script checks those hashes before replacement and includes both files in rollback copies. It does not deploy other root modules automatically.
+The React deployment script uses `/srv/apps/athergrid-panel-ui/releases/`, `backups/`, and `current`; links `/srv/apps/athergrid-panel/ui` to the current release; and writes `athergrid-panel-ui.service`. It restarts both panel services and checks the original `minecraft.service` PID. Also verify the selected server's actual service/PID for other managed servers. Nginx is pointed at 5057. Normally it patches the existing operations registration. An optional archive `backend/` payload can contain reviewed `server.js`, `namecom-dns.js` and `auto-backup.sh` replacements plus `expected.sha256` for the existing deployed files. The script checks those hashes and includes these files in rollback copies. Public health and HTML bundle checks retry briefly after reload; rollback reports the failing line. Other root modules are not deployed automatically.
 
 Back up server data and panel runtime/configuration before a risky deployment. Automatic operation snapshots live outside game directories; see [safety and recovery](changes/2026-09-22-panel-reliability.md#safety-backups-and-recovery). Keep runtime keys, passwords, sessions, and full archives out of source control.
 

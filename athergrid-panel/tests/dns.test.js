@@ -77,5 +77,5 @@ test('deleting a server frees its directory only after DNS cleanup',async t=>{
   const failed=await call();assert.equal(failed.res.code,502);assert.equal(servers.length,1);assert.ok(fs.existsSync(dir));
   dnsOk=true;
   const done=await call();assert.equal(done.res.code,200);assert.equal(dnsHost,id);
-  assert.equal(servers.length,0);assert.equal(fs.existsSync(dir),false);assert.equal(done.req.session.currentServerId,'athergrid-main');
+  assert.equal(servers.length,0);assert.equal(fs.existsSync(dir),false);assert.equal(done.req.session.currentServerId,null);
 });

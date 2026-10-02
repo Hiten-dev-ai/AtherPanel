@@ -2,7 +2,7 @@
 from pathlib import Path
 import sys,re
 p=Path(sys.argv[1]);text=p.read_text(encoding='utf-8')
-line="require('./ui/dist-server/operations.cjs')(app, { panelDir: __dirname, accounts, requireAuth, getServerContext, getServerDir, getServersRegistry, saveServersRegistry, getMemoryAllocation, resolveSafePath, isBlockedPath, isMinecraftRunning, executeRcon, getSoftwareState, saveSoftwareState, acquireLock, releaseLock, isValidJarBuffer, loadInstalledIndex, provisionNamecomDns, sendPushNotification });"
+line="require('./ui/dist-server/operations.cjs')(app, { panelDir: __dirname, accounts, requireAuth, getServerContext, getServerDir, getBackupDir, getServersRegistry, saveServersRegistry, getMemoryAllocation, resolveSafePath, isBlockedPath, isMinecraftRunning, executeRcon, getSoftwareState, saveSoftwareState, acquireLock, releaseLock, isValidJarBuffer, loadInstalledIndex, provisionNamecomDns, sendPushNotification });"
 for name in ['accounts','loadInstalledIndex','getMemoryAllocation','provisionNamecomDns']:
  if name not in text:raise SystemExit(f'Missing required backend adapter: {name}')
 marker="require('./ui/dist-server/operations.cjs')"

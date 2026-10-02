@@ -57,7 +57,7 @@ function sendFile(url: string, file: globalThis.File, progress: (percent: number
     request.withCredentials = true;
     request.setRequestHeader("Content-Type", file.name.toLowerCase().endsWith(".zip") && url.includes("server-import") ? "application/zip" : "application/octet-stream");
     request.upload.onprogress = (event) => {
-      if (event.lengthComputable) progress(Math.round(event.loaded / event.total * 100));
+      if (event.lengthComputable && event.total > 0) progress(Math.round(event.loaded / event.total * 100));
     };
     request.onerror = () => reject(new Error("The upload connection failed."));
     request.onload = () => {
@@ -75,6 +75,7 @@ export default function Files() {
   const initial = new URLSearchParams(location.hash.split("?")[1]);
   const [path, setPath] = useState(initial.get("path") || ""),
     [query, setQuery] = useState(initial.get("search") || ""),
+    [debouncedQuery, setDebouncedQuery] = useState(query.trim()),
     [sort, setSort] = useState("name"),
     [selected, setSelected] = useState<string[]>([]),
     [editor, setEditor] = useState<{ path: string; content: string } | null>(
@@ -89,8 +90,11 @@ export default function Files() {
     [importView, setImportView] = useState<{ token: string; preview: ImportPreview; task?: ImportTask } | null>(null),
     [importBusy, setImportBusy] = useState(false),
     [importError, setImportError] = useState("");
+  const searching = Boolean(query.trim());
   const resource = useResource<FileList>(
-      `/api/files/list?path=${encodeURIComponent(path)}`,
+      searching
+        ? debouncedQuery ? `/api/v2/files/search?q=${encodeURIComponent(debouncedQuery)}` : null
+        : `/api/files/list?path=${encodeURIComponent(path)}`,
     ),
     upload = useRef<HTMLInputElement>(null),
     folderUpload = useRef<HTMLInputElement>(null),
@@ -109,13 +113,14 @@ export default function Files() {
   }, [importView?.token, importView?.task?.state]);
   useEffect(() => {
     setSelected([]);
-    setQuery(
-      path === (initial.get("path") || "") ? initial.get("search") || "" : "",
-    );
-  }, [path]);
+    const timer = window.setTimeout(() => setDebouncedQuery(query.trim()), 250);
+    return () => window.clearTimeout(timer);
+  }, [query, path]);
+  const navigate = (destination: string) => { setPath(destination); setQuery(""); };
   const relative = (name: string) => [path, name].filter(Boolean).join("/");
-  const items = (resource.data?.items || [])
-    .filter((f) => f.name.toLowerCase().includes(query.toLowerCase()))
+  const filePath = (file: FileItem) => file.path ?? relative(file.name);
+  const loading = resource.loading || (searching && query.trim() !== debouncedQuery);
+  const items = (loading ? [] : [...(resource.data?.items || [])])
     .sort(
       (a, b) =>
         Number(b.isDirectory) - Number(a.isDirectory) ||
@@ -123,11 +128,11 @@ export default function Files() {
           ? b.sizeBytes - a.sizeBytes
           : sort === "modified"
             ? new Date(b.mtime).getTime() - new Date(a.mtime).getTime()
-            : a.name.localeCompare(b.name)),
+            : a.name.localeCompare(b.name) || filePath(a).localeCompare(filePath(b))),
     );
   async function open(f: FileItem) {
     if (f.isDirectory) {
-      setPath(relative(f.name));
+      navigate(filePath(f));
       return;
     }
     if (
@@ -142,7 +147,7 @@ export default function Files() {
       async () =>
         setEditor(
           await api<{ path: string; content: string }>(
-            `/api/files/read?path=${encodeURIComponent(relative(f.name))}`,
+            `/api/files/read?path=${encodeURIComponent(filePath(f))}`,
           ),
         ),
       "",
@@ -181,7 +186,7 @@ export default function Files() {
     let batchId = "";
     try {
       const chosen = Array.from(files).filter((file) => folder ||
-        !resource.data?.items.some((item) => item.name === file.name) ||
+        !resource.data?.items.some((item) => filePath(item) === relative(file.name)) ||
         window.confirm(`Replace existing ${file.name}?`));
       if (!chosen.length) return;
       if (folder || chosen.length > 1) {
@@ -199,6 +204,7 @@ export default function Files() {
         await sendFile(`/api/v2/files/upload?${parameters}`, file,
           (percent) => setUploadProgress(Math.round((done + percent / 100) / chosen.length * 100)));
         done++;
+        setUploadProgress(Math.round(done / chosen.length * 100));
       }
       if (batchId) await mutate("/api/v2/files/upload-batch/finish", { batchId });
       toast("Upload complete.");
@@ -248,17 +254,17 @@ export default function Files() {
           onChange={(e) => void uploadServerZip(e.target.files)}
         />
       <ErrorBox error={resource.error} retry={resource.reload} />
-      <Card className="file-manager">
+      <Card className={`file-manager${searching ? " file-search" : ""}`}>
         <div className="files-toolbar">
           <IconButton
             label="Parent folder"
             disabled={!path}
-            onClick={() => setPath(path.split("/").slice(0, -1).join("/"))}
+            onClick={() => navigate(path.split("/").slice(0, -1).join("/"))}
           >
             <ArrowLeft size={16} />
           </IconButton>
           <nav className="breadcrumbs" aria-label="Folder path">
-            <button aria-label="Server root" onClick={() => setPath("")}>
+            <button aria-label="Server root" onClick={() => navigate("")}>
               <Home size={15} />
             </button>
             {path
@@ -270,7 +276,7 @@ export default function Files() {
                   <button
                     title={part}
                     onClick={() =>
-                      setPath(
+                      navigate(
                         path
                           .split("/")
                           .slice(0, i + 1)
@@ -286,7 +292,7 @@ export default function Files() {
           <SearchInput
             value={query}
             onChange={setQuery}
-            placeholder="Search files…"
+            placeholder="Search all server files…"
           />
           <Select
             value={sort}
@@ -321,6 +327,14 @@ export default function Files() {
           </button>
         </Menu>
         </div>
+        {searching && !loading && !resource.error && (
+          <div className="list-footer" role="status">
+            {resource.data?.truncated
+              ? "Search limit reached. Use a more specific name or path."
+              : `Searching all server folders · ${items.length} matches`}
+            {Boolean(resource.data?.skippedDirectories) && " · Some folders could not be read."}
+          </div>
+        )}
         {Boolean(selected.length) && (
           <div className="selection-bar">
             <span>{selected.length} selected</span>
@@ -348,11 +362,11 @@ export default function Files() {
             aria-label="Select all visible files"
             checked={
               items.length > 0 &&
-              items.every((i) => selected.includes(relative(i.name)))
+              items.every((i) => selected.includes(filePath(i)))
             }
             onChange={(e) =>
               setSelected(
-                e.target.checked ? items.map((i) => relative(i.name)) : [],
+                e.target.checked ? items.map(filePath) : [],
               )
             }
           />
@@ -361,27 +375,27 @@ export default function Files() {
           <span>Modified</span>
           <span />
         </div>
-        {resource.loading ? (
+        {loading ? (
           <Loading />
         ) : (
           items.map((f) => (
-            <div className="file-row" key={f.name}>
+            <div className="file-row" key={filePath(f)}>
               <input
                 type="checkbox"
-                aria-label={`Select ${f.name}`}
-                checked={selected.includes(relative(f.name))}
+                aria-label={`Select ${filePath(f)}`}
+                checked={selected.includes(filePath(f))}
                 onChange={(e) =>
                   setSelected((s) =>
                     e.target.checked
-                      ? [...s, relative(f.name)]
-                      : s.filter((p) => p !== relative(f.name)),
+                      ? [...s, filePath(f)]
+                      : s.filter((p) => p !== filePath(f)),
                   )
                 }
               />
               <button
                 className="file-name"
                 onClick={() => open(f)}
-                title={f.name}
+                title={filePath(f)}
               >
                 {f.isDirectory ? (
                   <Folder size={18} className="folder-icon" />
@@ -390,21 +404,21 @@ export default function Files() {
                 )}
                 <span>
                   {f.name}
-                  <small>{f.isDirectory ? "Folder" : bytes(f.sizeBytes)}</small>
+                  <small>{searching ? filePath(f) : f.isDirectory ? "Folder" : bytes(f.sizeBytes)}</small>
                 </span>
               </button>
               <span className="file-size">
                 {f.isDirectory ? "—" : bytes(f.sizeBytes)}
               </span>
               <span className="file-date">{date(f.mtime)}</span>
-              <Menu label={`Actions for ${f.name}`}>
+              <Menu label={`Actions for ${filePath(f)}`}>
                 <button onClick={() => open(f)}>
                   {f.isDirectory ? "Open folder" : "Edit file"}
                 </button>
                 {!f.isDirectory && (
                   <a
                     href={apiUrl(
-                      `/api/files/download?path=${encodeURIComponent(relative(f.name))}`,
+                      `/api/files/download?path=${encodeURIComponent(filePath(f))}`,
                     )}
                     download
                   >
@@ -427,8 +441,8 @@ export default function Files() {
                             "Enter a name without path separators.",
                           );
                         return mutate("/api/files/move", {
-                          sourcePath: relative(f.name),
-                          destPath: relative(v.name),
+                          sourcePath: filePath(f),
+                          destPath: [...filePath(f).split("/").slice(0, -1), v.name].join("/"),
                         });
                       },
                       after: resource.reload,
@@ -439,21 +453,21 @@ export default function Files() {
                 </button>
                 <button
                   onClick={() =>
-                    setTransfer({ mode: "copy", items: [relative(f.name)] })
+                    setTransfer({ mode: "copy", items: [filePath(f)] })
                   }
                 >
                   Copy to…
                 </button>
                 <button
                   onClick={() =>
-                    setTransfer({ mode: "move", items: [relative(f.name)] })
+                    setTransfer({ mode: "move", items: [filePath(f)] })
                   }
                 >
                   Move to…
                 </button>
                 <button
                   className="danger-text"
-                  onClick={() => remove([relative(f.name)])}
+                  onClick={() => remove([filePath(f)])}
                 >
                   Delete
                 </button>
@@ -461,7 +475,7 @@ export default function Files() {
             </div>
           ))
         )}
-        {!resource.loading && !items.length && (
+        {!loading && !items.length && (
           <Empty
             title={query ? "No matching files" : "This folder is empty"}
             detail={

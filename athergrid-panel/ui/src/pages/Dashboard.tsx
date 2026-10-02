@@ -24,7 +24,7 @@ export default function Dashboard({
             ? s.tps === null
               ? "Not reported by this software"
               : "20 ticks per second target"
-            : "Server stopped",
+            : `Server ${metrics.connection.label.toLowerCase()}`,
           Icon: Activity,
         },
         {
@@ -57,7 +57,7 @@ export default function Dashboard({
             <Badge>
               {server.software} {server.version}
             </Badge>
-            <Badge good={!!s?.online}>{s?.online ? "Online" : "Offline"}</Badge>
+            <span className={`server-state ${metrics.connection.state}`}><i className={`connection-dot ${metrics.connection.state}`} />{metrics.connection.label}</span>
           </div>
         </div>
         <CopyButton value={server.domain || "play.athergrid.dev"} />

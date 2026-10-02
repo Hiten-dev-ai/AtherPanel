@@ -8,7 +8,6 @@ import { promisify } from "node:util";
 import { Hono } from "hono";
 import { getRequestListener } from "@hono/node-server";
 import { streamSSE } from "hono/streaming";
-import AdmZip = require("adm-zip");
 import { resolveRelease, downloadRelease } from "./releases.cjs";
 import { registerCreation } from "./creation.cjs";
 import { registerRecovery } from "./recovery.cjs";
@@ -17,6 +16,10 @@ import { registerPower } from "./power.cjs";
 import { registerNotifications } from "./notifications.cjs";
 import { createTaskStore, registerTaskFeed } from "./tasks.cjs";
 import { registerServerImport } from "./server-import.cjs";
+import { javaStatus, preparePower, waitForReady } from "./java-runtime.cjs";
+import { registerBackups } from "./backups.cjs";
+import { readDescriptor, needsIndex, syncInstalledIndex } from "./extension-index.cjs";
+import { searchFiles } from "./file-search.cjs";
 const exec = promisify(execFile);
 
 // Adapter boundary to the established operation service. All new routes are Hono.
@@ -28,7 +31,11 @@ function register(app: any, d: any) {
   const tasks = createTaskStore(d.panelDir);
   registerTaskFeed(app, d, tasks);
   const safety = createSafety(d);
-  registerSafety(app, d, safety);
+  registerBackups(app, d, safety, tasks, server => {
+    extensionCache.clear(); searchCache.clear(); softwareCache.clear(); snapshots.clear();
+    mark(server, "Server backup restored");
+  });
+  registerSafety(app, { ...d, tasks }, safety);
   registerNotifications(app, d);
   const read = (file: string, fallback: any) => {
     try {
@@ -104,6 +111,12 @@ function register(app: any, d: any) {
   });
   registerRecovery(router, dataDir, d.accounts);
   registerCreation(router, d);
+  router.get("/api/v2/files/search", async (c) => {
+    const query = (c.req.query("q") || "").trim();
+    if (query.length > 256) return c.json({ error: "Use a search of 256 characters or fewer." }, 400);
+    return c.json(await searchFiles(d.getServerDir(context(c)), query));
+  });
+  router.get("/api/v2/java", c => c.json(javaStatus(context(c), d)));
   const snapshots = new Map<string, any>(),
     pendingMetrics = new Map<string, Promise<any>>(),
     tpsCache = new Map<string, any>();
@@ -336,7 +349,9 @@ function register(app: any, d: any) {
       return c.json({ error: result.error || "The command failed." }, 502);
     return c.json({
       success: true,
-      response: result.response || "Command accepted.",
+      response: result.response || "",
+      hasOutput: !!result.response?.trim(),
+      ...(!result.response?.trim() ? { notice: "Command sent. The server returned no text; further output may appear in the live log." } : {}),
     });
   });
 
@@ -490,24 +505,41 @@ function register(app: any, d: any) {
     return c.json({ hits: data.hits || [] });
   });
   const extensionCache = new Map<string, any>();
+  const indexing = new Map<string, Promise<any>>();
+  function startIndex(s: any, type: string, force = false) {
+    const key = `${s.id}:${type}`;
+    if (indexing.has(key)) return;
+    const task = tasks.begin("index", `Sync ${type} metadata · ${s.name}`, s.id);
+    tasks.update(task.id, { state: "running", phase: "Reading installed JARs" });
+    const work = syncInstalledIndex(path.join(s.dir, type === "mod" ? "mods" : "plugins"), type === "mod", force,
+      { phase: (phase: string) => tasks.update(task.id, { phase }) });
+    indexing.set(key, work);
+    void work.then(() => tasks.complete(task.id, "Installed extension metadata updated."),
+      error => tasks.fail(task.id, error.message)).finally(() => { indexing.delete(key); extensionCache.delete(key); }).catch(console.error);
+  }
+  for (const type of ["plugin", "mod"]) app.post(`/api/${type}s/sync-index`, d.requireAuth, (req: any, res: any) => {
+    startIndex(d.getServerContext(req), type, true);
+    res.status(202).json({ success: true, message: "Metadata sync queued. Follow its progress in Tasks." });
+  });
   async function extensions(s: any, type: string) {
     const dir = path.join(s.dir, type === "mod" ? "mods" : "plugins");
     if (!fs.existsSync(dir)) return [];
     const files = fs
       .readdirSync(dir)
       .filter((f) => /\.jar(?:\.disabled)?$/i.test(f));
+    const index = d.loadInstalledIndex(dir);
+    if (needsIndex(dir, files, index)) startIndex(s, type);
     const fingerprint = files
         .map((f) => {
           const st = fs.statSync(path.join(dir, f));
           return `${f}:${st.size}:${st.mtimeMs}`;
         })
-        .join("|"),
+        .join("|") + ":" + index.updatedAt,
       key = `${s.id}:${type}`,
       cached = extensionCache.get(key);
     if (cached?.fingerprint === fingerprint && Date.now() - cached.time < 30000)
       return cached.items;
-    const index = d.loadInstalledIndex(dir);
-    const items = files.map((filename) => {
+    const items = await Promise.all(files.map(async (filename) => {
       const file = path.join(dir, filename),
         stat = fs.statSync(file),
         meta = index.byFilename?.[filename] || {};
@@ -515,28 +547,10 @@ function register(app: any, d: any) {
         version = meta.version || "",
         description = "",
         id = meta.projectId || null;
-      try {
-        const zip = new AdmZip(file);
-        const entry =
-          zip.getEntry("paper-plugin.yml") || zip.getEntry("plugin.yml");
-        if (entry && entry.header.size < 131072) {
-          const text = zip.readAsText(entry);
-          name = text.match(/^name:\s*['"]?([^'"\r\n]+)/m)?.[1]?.trim() || name;
-          version =
-            text.match(/^version:\s*['"]?([^'"\r\n]+)/m)?.[1]?.trim() ||
-            version;
-          description =
-            text.match(/^description:\s*['"]?([^'"\r\n]+)/m)?.[1] || "";
-        } else {
-          const fabric = zip.getEntry("fabric.mod.json");
-          if (fabric && fabric.header.size < 131072) {
-            const m = JSON.parse(zip.readAsText(fabric));
-            name = m.name || name;
-            version = m.version || version;
-            description = m.description || "";
-          }
-        }
-      } catch {}
+      const jar = await readDescriptor(file);
+      name = jar.name || name;
+      version = jar.version || version;
+      description = jar.description || "";
       return {
         name,
         filename,
@@ -553,15 +567,16 @@ function register(app: any, d: any) {
           projectId: id,
         },
         runtimeLabel: filename.endsWith(".disabled") ? "Disabled" : "Installed",
-        runtimeNote: "Installed on this server. Changes apply after restart.",
+        runtimeNote: meta.source === "name-match" ? "Matched to the marketplace by name; this binary version is not verified." : "Installed on this server. Changes apply after restart.",
       };
-    });
+    }));
     extensionCache.set(key, { time: Date.now(), fingerprint, items });
     return items;
   }
   router.get("/api/v2/extensions", async (c) => {
     const type = c.req.query("type") === "mod" ? "mod" : "plugin";
-    return c.json({ items: await extensions(context(c), type), type });
+    const s = context(c);
+    return c.json({ items: await extensions(s, type), type, indexing: indexing.has(`${s.id}:${type}`) });
   });
   const knownPlayers = (s: any) => {
     const list = [
@@ -824,7 +839,8 @@ function register(app: any, d: any) {
     issues.softwareChanged(server);
     mark(server, "Server files imported");
   });
-  registerPower(app, d, safety, tasks, { expectedStop: issues.expectedStop, completed: (s, action) => {
+  registerPower(app, { ...d, preparePower: d.preparePower || ((s: any, phase: any) => preparePower(s, d, safety, phase)),
+    powerReady: d.powerReady || ((s: any, phase: any) => waitForReady(s, d, phase)) }, safety, tasks, { expectedStop: issues.expectedStop, completed: (s, action) => {
     if (action !== "stop") clear(s);
     snapshots.delete(s.id);
   } });

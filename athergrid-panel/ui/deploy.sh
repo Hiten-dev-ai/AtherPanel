@@ -16,6 +16,7 @@ cp -a "$site" "$backup/nginx.conf"
 cp -a "$operations" "$backup/operations.js"
 cp -a /srv/apps/athergrid-panel/accounts.js "$backup/accounts.js"
 cp -a /srv/apps/athergrid-panel/namecom-dns.js "$backup/namecom-dns.js"
+if [ -f /srv/apps/athergrid-panel/auto-backup.sh ]; then cp -a /srv/apps/athergrid-panel/auto-backup.sh "$backup/auto-backup.sh"; fi
 if [ -e "$adapter" ] && [ ! -L "$adapter" ]; then
   printf 'The operations UI path exists and is not a symlink. Refusing to replace it.\n' >&2
   exit 1
@@ -30,17 +31,19 @@ node --check dist-server/app.js
 node --check dist-server/operations.cjs
 rollback() {
   trap - ERR
+  printf 'Deployment failed at line %s; restoring the previous panel release.\n' "${1:-unknown}" >&2
   cp -a "$backup/nginx.conf" "$site"
   cp -a "$backup/operations.js" "$operations"
   cp -a "$backup/accounts.js" /srv/apps/athergrid-panel/accounts.js
   cp -a "$backup/namecom-dns.js" /srv/apps/athergrid-panel/namecom-dns.js
+  if [ -f "$backup/auto-backup.sh" ]; then cp -a "$backup/auto-backup.sh" /srv/apps/athergrid-panel/auto-backup.sh; fi
   if [ -n "$previous" ] && [ -d "$previous" ]; then ln -sfn "$previous" "$root/current"; fi
   systemctl restart athergrid-panel.service
   if [ -f "$backup/service" ]; then cp -a "$backup/service" "$unit"; systemctl daemon-reload; systemctl restart athergrid-panel-ui.service; else systemctl stop athergrid-panel-ui.service || true; fi
   nginx -t && systemctl reload nginx
   printf 'Rolled back panel routing. Backup: %s\n' "$backup" >&2
 }
-trap rollback ERR
+trap 'rollback "$LINENO"' ERR
 ln -sfn "$release" "$root/current"
 ln -sfn "$root/current" "$adapter"
 if [ -d "$release/backend" ]; then
@@ -51,6 +54,9 @@ if [ -d "$release/backend" ]; then
   fi
   if [ -f "$release/backend/namecom-dns.js" ]; then
     install -o Hiten -g Hiten -m 644 "$release/backend/namecom-dns.js" /srv/apps/athergrid-panel/namecom-dns.js
+  fi
+  if [ -f "$release/backend/auto-backup.sh" ]; then
+    install -o Hiten -g Hiten -m 755 "$release/backend/auto-backup.sh" /srv/apps/athergrid-panel/auto-backup.sh
   fi
 fi
 python3 "$release/patch_operations.py" "$operations"
@@ -101,8 +107,18 @@ site.write_text(text.replace('127.0.0.1:5055', '127.0.0.1:5057'))
 PY
 nginx -t
 systemctl reload nginx
-curl --fail --silent https://panel.athergrid.dev/healthz
-curl --fail --silent https://panel.athergrid.dev/ | grep -q 'type="module"'
+public_healthy=false
+for attempt in 1 2 3 4 5; do
+  if curl --fail --silent --show-error --max-time 15 https://panel.athergrid.dev/healthz; then public_healthy=true; break; fi
+  sleep 1
+done
+test "$public_healthy" = true
+public_bundle=false
+for attempt in 1 2 3 4 5; do
+  if curl --fail --silent --show-error --max-time 15 https://panel.athergrid.dev/ -o "$backup/public-index.html" && grep -q 'type="module"' "$backup/public-index.html"; then public_bundle=true; break; fi
+  sleep 1
+done
+test "$public_bundle" = true
 game_after=$(systemctl show minecraft.service --property=MainPID --value)
 test "$game_before" = "$game_after"
 trap - ERR

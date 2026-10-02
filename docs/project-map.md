@@ -5,7 +5,7 @@
 Paths below are relative to the repository root. Dependency folders, Git internals, and most generated output are omitted.
 
 ```text
-Athergrid/
+AtherPanel/
 |-- docs/                              This navigation guide
 |   |-- README.md                     Start here
 |   |-- project-map.md                Directory and application ownership
@@ -55,6 +55,13 @@ Athergrid/
 |       |   |-- creation.cts          New-server provisioning
 |       |   |-- safety.cts            Verified backups and mutation serialization
 |       |   |-- power.cts             Persistent power-job history and serial queue
+|       |   |-- backups.cts           Full backup/restore background jobs
+|       |   |-- java-runtime.cts      Compatible Java installation, pinning, readiness
+|       |   |-- extension-index.cts   Streamed JAR identity and marketplace reconciliation
+|       |   |-- server-import.cts     Binary/folder upload and stopped-server import
+|       |   |-- file-search.cts       Recursive server-relative file/path search
+|       |   |-- server-import-zip.cts Bounded ZIP validation and extraction
+|       |   |-- tasks.cts            Shared persisted progress feed
 |       |   |-- notifications.cts     Persistent account notification inbox
 |       |   |-- releases.cts          Publisher resolution and JAR downloads
 |       |   |-- issues.cts            Incidents, monitoring, Gemini diagnosis

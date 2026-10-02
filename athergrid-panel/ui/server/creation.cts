@@ -5,6 +5,7 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { Hono } from "hono";
 import { resolveRelease, downloadRelease, json } from "./releases.cjs";
+import { ensureJava } from "./java-runtime.cjs";
 const exec = promisify(execFile);
 export function archiveOrphanServerDir(root: string, id: string, dir: string) {
   if (path.dirname(dir) !== root) throw new Error("Invalid server directory.");
@@ -122,6 +123,7 @@ export function registerCreation(router: Hono<any>, d: any) {
         );
       const release = await resolveRelease(engine, version),
         jar = await downloadRelease(release);
+      const java = await ensureJava(version, engine, d);
       archivedDir = archiveOrphanServerDir(root, id, dir);
       fs.mkdirSync(dir, { recursive: true });
       created = true;
@@ -188,7 +190,7 @@ export function registerCreation(router: Hono<any>, d: any) {
         },
         newServer,
       );
-      const unit = `[Unit]\nDescription=Athergrid Minecraft Server ${id}\nAfter=network.target\n\n[Service]\nType=simple\nUser=Hiten\nWorkingDirectory=${dir}\nExecStart=/usr/local/bin/java -Xms512M -Xmx2G -XX:+UseG1GC -jar server.jar nogui\nRestart=on-failure\nRestartSec=10s\nTimeoutStopSec=120\nStandardOutput=journal\nStandardError=journal\n\n[Install]\nWantedBy=multi-user.target\n`;
+      const unit = `[Unit]\nDescription=Athergrid Minecraft Server ${id}\nAfter=network.target\n\n[Service]\nType=simple\nUser=Hiten\nWorkingDirectory=${dir}\nExecStart=${java.binary} -Xms512M -Xmx2G -XX:+UseG1GC -jar server.jar nogui\nRestart=on-failure\nRestartSec=10s\nTimeoutStopSec=120\nStandardOutput=journal\nStandardError=journal\n\n[Install]\nWantedBy=multi-user.target\n`;
       const temp = path.join(dir, ".atherpanel-service");
       fs.writeFileSync(temp, unit);
       await exec("sudo", ["cp", temp, unitFile], { timeout: 10000 });

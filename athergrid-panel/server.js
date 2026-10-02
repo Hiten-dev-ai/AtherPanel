@@ -397,7 +397,13 @@ async function executeRcon(command, server = null) {
       password,
       timeout: 4000,
     });
-    const response = await rcon.send(command);
+    let response = await rcon.send(command);
+    // Plugins can override /tps with asynchronous handlers that return nothing
+    // through RCON. The built-in Spigot command still responds synchronously.
+    if (command.trim().replace(/^\//, '').toLowerCase() === 'tps' && !cleanMcColors(response)) {
+      const fallback = await rcon.send('spigot:tps');
+      if (/TPS\s+from/i.test(cleanMcColors(fallback))) response = fallback;
+    }
     await rcon.end();
     return { success: true, response: cleanMcColors(response) };
   } catch (err) {
@@ -494,7 +500,7 @@ async function detectRuntimeMinecraftVersion(srv) {
 // -------------------------------------------------------------
 // Auth Routes
 // -------------------------------------------------------------
-require('./ui/dist-server/operations.cjs')(app, { panelDir: __dirname, accounts, requireAuth, getServerContext, getServerDir, getServersRegistry, saveServersRegistry, getMemoryAllocation, resolveSafePath, isBlockedPath, isMinecraftRunning, executeRcon, getSoftwareState, saveSoftwareState, acquireLock, releaseLock, isValidJarBuffer, loadInstalledIndex, provisionNamecomDns, sendPushNotification });
+require('./ui/dist-server/operations.cjs')(app, { panelDir: __dirname, accounts, requireAuth, getServerContext, getServerDir, getBackupDir, getServersRegistry, saveServersRegistry, getMemoryAllocation, resolveSafePath, isBlockedPath, isMinecraftRunning, executeRcon, getSoftwareState, saveSoftwareState, acquireLock, releaseLock, isValidJarBuffer, loadInstalledIndex, provisionNamecomDns, sendPushNotification });
 
 app.post('/api/auth/login', checkLoginRateLimit, (req, res) => {
   const { username, password, rememberMe = true } = req.body || {};
@@ -1132,8 +1138,10 @@ app.post('/api/console/command', requireAuth, async (req, res) => {
     return res.status(400).json({ error: 'Command is required' });
   }
 
-  // Strip carriage returns and newlines to prevent command splitting or protocol injection
-  const singleLineCommand = command.replace(/[\r\n]/g, ' ').trim();
+  if (command.length > 1000 || /[\r\n\0]/.test(command)) {
+    return res.status(400).json({ error: 'Enter a single command of at most 1000 characters.' });
+  }
+  const singleLineCommand = command.trim();
   if (!singleLineCommand) {
     return res.status(400).json({ error: 'Command cannot be empty' });
   }
@@ -1642,7 +1650,17 @@ app.post('/api/files/save', requireAuth, (req, res) => {
       return res.status(403).json({ error: 'Modifying executable scripts or sensitive system files is prohibited.' });
     }
 
-    fs.writeFileSync(targetFile, content, 'utf8');
+    if (Buffer.byteLength(content, 'utf8') > 5 * 1024 * 1024) {
+      return res.status(400).json({ error: 'File exceeds 5MB limit for in-browser editing.' });
+    }
+    const tempFile = targetFile + '.atherpanel-' + crypto.randomUUID();
+    try {
+      const mode = fs.existsSync(targetFile) ? fs.statSync(targetFile).mode & 0o777 : 0o600;
+      fs.writeFileSync(tempFile, content, { encoding: 'utf8', mode });
+      fs.renameSync(tempFile, targetFile);
+    } finally {
+      fs.rmSync(tempFile, { force: true });
+    }
     res.json({ success: true, message: `Saved ${path.basename(targetFile)}` });
   } catch (err) {
     res.status(400).json({ error: err.message });
@@ -3160,141 +3178,8 @@ function saveInstalledIndex(targetDir, index) {
   }
 }
 
-async function fetchModrinthHashesBatch(hashes) {
-  if (!hashes || hashes.length === 0) return {};
-  const resultMap = {};
-  const chunkSize = 50;
-  for (let i = 0; i < hashes.length; i += chunkSize) {
-    const chunk = hashes.slice(i, i + chunkSize);
-    try {
-      const response = await fetch('https://api.modrinth.com/v2/version_files', {
-        method: 'POST',
-        headers: {
-          'User-Agent': 'AthergridPanel/2.0 (contact@athergrid.dev)',
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({ hashes: chunk, algorithm: 'sha1' })
-      });
-      if (response.ok) {
-        const data = await response.json();
-        Object.assign(resultMap, data);
-      }
-    } catch (err) {
-      console.warn('[Modrinth] Batch hash lookup error:', err.message);
-    }
-  }
-  return resultMap;
-}
-
-async function fetchModrinthProjectsBatch(projectIds) {
-  if (!projectIds || projectIds.length === 0) return {};
-  const projectsMap = {};
-  const uniqueIds = [...new Set(projectIds)];
-  const chunkSize = 50;
-  for (let i = 0; i < uniqueIds.length; i += chunkSize) {
-    const chunk = uniqueIds.slice(i, i + chunkSize);
-    try {
-      const encoded = encodeURIComponent(JSON.stringify(chunk));
-      const response = await fetch(`https://api.modrinth.com/v2/projects?ids=${encoded}`, {
-        headers: { 'User-Agent': 'AthergridPanel/2.0 (contact@athergrid.dev)' }
-      });
-      if (response.ok) {
-        const list = await response.json();
-        if (Array.isArray(list)) {
-          for (const proj of list) {
-            projectsMap[proj.id] = proj;
-          }
-        }
-      }
-    } catch (err) {
-      console.warn('[Modrinth] Batch project lookup error:', err.message);
-    }
-  }
-  return projectsMap;
-}
-
 async function syncDirectoryWithModrinth(targetDir, isMod = false, forceRefresh = false) {
-  if (!fs.existsSync(targetDir)) return { version: 2, items: {}, byFilename: {}, bySlug: {} };
-  const index = loadInstalledIndex(targetDir);
-  const filesOnDisk = fs.readdirSync(targetDir).filter(f => f.endsWith('.jar') || f.endsWith('.jar.disabled'));
-  const filesDiskSet = new Set(filesOnDisk);
-
-  // 1. Identify files that need hash computation & Modrinth lookup
-  const filesToHash = [];
-  for (const filename of filesOnDisk) {
-    const existing = index.byFilename[filename];
-    if (forceRefresh || !existing || !existing.sha1) {
-      const fullPath = path.join(targetDir, filename);
-      const sha1 = computeFileSha1(fullPath);
-      if (sha1) {
-        filesToHash.push({ filename, sha1 });
-      }
-    }
-  }
-
-  // 2. Query Modrinth for newly hashed or refreshed files
-  if (filesToHash.length > 0) {
-    const hashes = filesToHash.map(f => f.sha1);
-    const versionMatchMap = await fetchModrinthHashesBatch(hashes);
-    const matchedProjectIds = Object.values(versionMatchMap).map(v => v.project_id).filter(Boolean);
-    const projectsMap = await fetchModrinthProjectsBatch(matchedProjectIds);
-
-    for (const item of filesToHash) {
-      const { filename, sha1 } = item;
-      const ver = versionMatchMap[sha1];
-      if (ver && ver.project_id) {
-        const proj = projectsMap[ver.project_id] || {};
-        const pId = ver.project_id;
-        const slug = proj.slug || '';
-        const title = proj.title || ver.name || filename.replace(/\.jar(\.disabled)?$/i, '');
-        const iconUrl = proj.icon_url || '';
-        const entry = {
-          projectId: pId,
-          slug,
-          title,
-          iconUrl,
-          version: ver.version_number || ver.name || 'unknown',
-          versionId: ver.id,
-          filename,
-          sha1,
-          source: 'modrinth',
-          verifiedOnModrinth: true,
-          installedAt: new Date().toISOString()
-        };
-        index.items[pId] = entry;
-        index.byFilename[filename] = entry;
-        if (slug) index.bySlug[slug] = pId;
-      } else {
-        // Not found on Modrinth: mark as custom/external
-        const cleanName = filename.replace(/\.jar(\.disabled)?$/i, '');
-        index.byFilename[filename] = {
-          filename,
-          sha1,
-          title: cleanName,
-          source: 'custom',
-          verifiedOnModrinth: false,
-          installedAt: new Date().toISOString()
-        };
-      }
-    }
-  }
-
-  // 3. Prune deleted files that are no longer on disk
-  for (const fn of Object.keys(index.byFilename)) {
-    if (!filesDiskSet.has(fn)) {
-      const old = index.byFilename[fn];
-      delete index.byFilename[fn];
-      if (old && old.projectId && index.items[old.projectId]?.filename === fn) {
-        delete index.items[old.projectId];
-      }
-      if (old && old.slug && index.bySlug[old.slug] === old.projectId) {
-        delete index.bySlug[old.slug];
-      }
-    }
-  }
-
-  saveInstalledIndex(targetDir, index);
-  return index;
+  return require('./ui/dist-server/extension-index.cjs').syncInstalledIndex(targetDir, isMod, forceRefresh);
 }
 
 // -------------------------------------------------------------

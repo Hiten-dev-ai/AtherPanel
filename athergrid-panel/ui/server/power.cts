@@ -42,8 +42,7 @@ export function registerPower(app: any, d: any, safety: ReturnType<typeof create
       let release: (() => void) | undefined;
       try {
         job.phase = "waiting"; save(); tasks.update(task.id, { phase: "Waiting for other server operations" });
-        await safety.wait(server.id);
-        release = safety.acquire(server.id);
+        release = await safety.lock(server.id);
         if (!d.getServersRegistry().some((s: any) => s.id === server.id)) throw new Error("This server was deleted before the action started.");
         job.state = "running"; job.startedAt = new Date().toISOString(); job.phase = action === "start" ? "starting" : action === "stop" ? "stopping" : "restarting"; save();
         tasks.update(task.id, { state: "running", phase: `${action === "start" ? "Starting" : action === "stop" ? "Stopping" : "Restarting"} server` });
@@ -52,8 +51,15 @@ export function registerPower(app: any, d: any, safety: ReturnType<typeof create
         const running = await d.isMinecraftRunning(server.serviceName || "minecraft");
         if (!(action === "start" && running || action === "stop" && !running)) {
           if (action !== "start") events.expectedStop(server);
-          await (d.powerExec || exec)("sudo", ["systemctl", action, server.serviceName || "minecraft"], { timeout: 180_000 });
+          const run = d.powerExec || exec;
+          const phase = (text: string) => tasks.update(task.id, { phase: text });
+          if (d.preparePower && action !== "stop") {
+            if (action === "restart") await run("sudo", ["systemctl", "stop", server.serviceName || "minecraft"], { timeout: 180_000 });
+            await d.preparePower(server, phase);
+            await run("sudo", ["systemctl", "start", server.serviceName || "minecraft"], { timeout: 180_000 });
+          } else await run("sudo", ["systemctl", action, server.serviceName || "minecraft"], { timeout: 180_000 });
         }
+        if (action !== "stop" && d.powerReady) await d.powerReady(server, (phase: string) => tasks.update(task.id, { phase }));
         job.state = "complete";
         events.completed(server, action);
         tasks.complete(task.id, `Server ${action === "start" ? "started" : action === "stop" ? "stopped" : "restarted"}.`);

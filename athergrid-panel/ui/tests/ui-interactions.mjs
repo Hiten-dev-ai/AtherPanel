@@ -10,6 +10,7 @@ const server = { id: 'test', name: 'Survival Main', software: 'Paper', version: 
 const user = { id: 'test', username: 'tester', displayName: 'Test User', role: 'admin', preferences: { theme: 'light', accent: 'green', density: 'comfortable', reducedMotion: true } };
 const fixtures = {
   '/api/auth/status': { authenticated: true }, '/api/account': { user },
+  '/api/v2/java': { recommended:21, installed:[17,21,25], configuredMajor:21, automatic:true },
   '/api/servers': { servers: [server] }, '/api/servers/switch': { success: true },
   '/api/v2/metrics': { online: true, cpuPercent: 2, cpuThreads: 4, memoryUsedMb: 1000, memoryMaxMb: 4000, tps: 20, restartReasons: [] },
   '/api/worlds': { worlds: [] }, '/api/v2/issues': { issues: [], ai: { enabled: false } },
@@ -33,12 +34,42 @@ const fixtures = {
   '/api/ports': { host: 'test.local', ports: Array.from({length:3},(_,i)=>({port:25565+i,protocol:'TCP',name:`Game port ${i}`,service:'Paper server',isDefault:true,status:'Allocated',note:'Reserved only. No service is listening on this port.'})) },
   '/api/players': {online:['Notch'],onlineCount:1,maxPlayers:10,ops:[],whitelist:[],banned:[]},
   '/api/files/list': { currentPath: '', items: [{ name: 'plugins', isDirectory: true, sizeBytes: 0, mtime: '2026-09-21', ext: '' }, { name: 'server.properties', isDirectory: false, sizeBytes: 500, mtime: '2026-09-21', ext: '.properties' }] },
+  '/api/v2/files/search': { currentPath: '', items: ['plugins/First/config.yml', 'plugins/Second/config.yml'].map(file=>({name:'config.yml',path:file,isDirectory:false,sizeBytes:42,mtime:'2026-10-02',ext:'.yml'})) },
 };
 const apiCalls=[];
+const consoleStreams=new Set();
 const http = createServer(async (req, res) => {
   const url = new URL(req.url, 'http://localhost');
   if (url.pathname.startsWith('/api/')) {
-    apiCalls.push({path:url.pathname,method:req.method});
+    const request={path:url.pathname,method:req.method,query:Object.fromEntries(url.searchParams)};apiCalls.push(request);
+    if(url.pathname==='/api/files/list'){
+      res.writeHead(200,{'Content-Type':'application/json'});
+      return res.end(JSON.stringify(url.searchParams.get('path')?{currentPath:url.searchParams.get('path'),items:[]}:fixtures[url.pathname]));
+    }
+    if(url.pathname==='/api/files/read'){
+      res.writeHead(200,{'Content-Type':'application/json'});
+      return res.end(JSON.stringify({path:url.searchParams.get('path'),content:'enabled: true\n'}));
+    }
+    if(url.pathname==='/api/files/move'||url.pathname.startsWith('/api/v2/files/upload')){
+      const chunks=[];for await(const chunk of req)chunks.push(chunk);
+      const body=Buffer.concat(chunks);request.bytes=body.length;
+      if(req.headers['content-type']==='application/json')request.body=JSON.parse(body.toString());
+      res.writeHead(200,{'Content-Type':'application/json'});
+      return res.end(JSON.stringify({success:true,batchId:'upload-fixture',sizeBytes:body.length}));
+    }
+    if(url.pathname==='/api/v2/console/stream'){
+      res.writeHead(200,{'Content-Type':'text/event-stream','Cache-Control':'no-cache, no-transform'});
+      // Delay initial history to exercise replies arriving before SSE history.
+      const initial=setTimeout(()=>res.write('data: '+JSON.stringify({type:'initial',lines:['[INFO] Fixture server ready']})+'\n\n'),600);
+      const heartbeat=setInterval(()=>res.write('data: '+JSON.stringify({type:'heartbeat'})+'\n\n'),1000);
+      consoleStreams.add(res);res.on('close',()=>{clearTimeout(initial);clearInterval(heartbeat);consoleStreams.delete(res);});return;
+    }
+    if(url.pathname==='/api/v2/console/command'&&req.method==='POST'){
+      let body='';for await(const chunk of req)body+=chunk;const {command}=JSON.parse(body);request.command=command;
+      await new Promise(resolve=>setTimeout(resolve,250));
+      res.writeHead(command==='help'?502:200,{'Content-Type':'application/json'});
+      return res.end(JSON.stringify(command==='help'?{error:'Fixture RCON connection failed'}:command==='plugins'?{success:true,response:'',notice:'Command sent. The server returned no text; further output may appear in the live log.'}:{success:true,response:command==='tps'?'TPS from last 1m, 5m, 15m: 19.9, 20.0, 20.0':'First result line\nSecond result line'}));
+    }
     if(url.pathname==='/api/v2/notifications' && req.method==='POST'){
       let body='';for await(const chunk of req)body+=chunk;
       const {action,id}=JSON.parse(body);
@@ -72,11 +103,16 @@ try {
   await new Promise(resolve => ws.addEventListener('open', resolve, { once: true }));
   let seq = 0;
   const pending = new Map();
+  const runtimeErrors=[];
   ws.addEventListener('message', ({ data }) => {
     const msg = JSON.parse(data);
     if (msg.id) { const p = pending.get(msg.id); pending.delete(msg.id); msg.error ? p.reject(msg.error) : p.resolve(msg.result); }
+    if(msg.method==='Runtime.exceptionThrown')runtimeErrors.push(msg.params.exceptionDetails.exception?.description||msg.params.exceptionDetails.text);
+    if(msg.method==='Runtime.consoleAPICalled'&&msg.params.type==='error')runtimeErrors.push(msg.params.args.map(arg=>arg.value||arg.description).join(' '));
   });
   const call = (method, params = {}) => new Promise((resolve, reject) => { const id = ++seq; pending.set(id, { resolve, reject }); ws.send(JSON.stringify({ id, method, params })); });
+  await call('Runtime.enable');
+  await call('Page.bringToFront');
   const evaluate = async expression => {
     const r = await call('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true });
     if (r.exceptionDetails) throw new Error(r.exceptionDetails.text + ': ' + r.exceptionDetails.exception?.description);
@@ -84,7 +120,7 @@ try {
   };
   const until = async expression => {
     for (let i = 0; i < 70; i++) { if (await evaluate(`Boolean(${expression})`)) return; await sleep(75); }
-    throw new Error('Timed out: ' + expression + '\n' + await evaluate(`JSON.stringify({hash:location.hash,standalone:navigator.standalone,text:document.body.innerText.slice(0,1400)})`));
+    throw new Error('Timed out: ' + expression + '\n' + await evaluate(`JSON.stringify({hash:location.hash,standalone:navigator.standalone,text:document.body.innerText.slice(0,1400),dialog:document.querySelector('dialog[open]')?.textContent})`)+'\nRecent APIs: '+JSON.stringify(apiCalls.slice(-8))+'\nRuntime errors: '+JSON.stringify(runtimeErrors));
   };
   const clickText = text => evaluate(`[...document.querySelectorAll('button')].find(e=>e.textContent.trim()===${JSON.stringify(text)})?.click()`);
   const screenshot = async name => {
@@ -107,6 +143,8 @@ try {
   await screenshot('install-mobile');
   await clickText('Continue in browser');
   await until(`document.querySelector('.server-card')`);
+  assert.match(await evaluate(`document.title`),/Ather/i,'Expected application identity');
+  assert.equal(await evaluate(`!!document.querySelector('vite-error-overlay')`),false,'No framework error overlay');
   assert.equal(await evaluate(`!!document.querySelector('[aria-label="Delete Survival Main"]')`), true, 'The original server must expose the same delete confirmation as other servers');
   assert.equal(await evaluate(`getComputedStyle(document.querySelector('.hub-content h1')).color`), 'rgb(24, 37, 46)');
   await screenshot('servers-mobile');
@@ -166,6 +204,44 @@ try {
   assert.equal(await evaluate(`getComputedStyle(document.querySelector('.file-row input')).width`), '18px');
   await touch('.file-row:not(.file-head) input');
   assert.equal(await evaluate(`document.querySelector('.file-row:not(.file-head) input').checked`), true);
+  // Search from a nested browse folder and operate on duplicate names by their full path.
+  await evaluate(`document.querySelector('.file-name[title="plugins"]').click()`);
+  await until(`document.querySelector('.breadcrumbs').textContent.includes('plugins') && document.querySelector('.list-footer').textContent==='0 items'`);
+  await evaluate(`document.querySelector('.files-toolbar .search input').focus()`);
+  await call('Input.insertText',{text:'config.yml'});
+  await until(`document.querySelectorAll('.file-row:not(.file-head)').length===2`);
+  assert.equal(apiCalls.filter(c=>c.path==='/api/v2/files/search').at(-1).query.q,'config.yml');
+  assert.equal(await evaluate(`document.querySelectorAll('.file-name small')[1].textContent`),'plugins/Second/config.yml');
+  assert.notEqual(await evaluate(`getComputedStyle(document.querySelector('.file-name small')).display`),'none');
+  assert.ok(await evaluate(`document.documentElement.scrollWidth<=innerWidth`),'Search fits mobile width');
+  await screenshot('files-search-mobile');
+  await evaluate(`document.querySelector('.file-name[title="plugins/Second/config.yml"]').click()`);
+  await until(`document.querySelector('dialog[open] .code-editor')`);
+  assert.equal(await evaluate(`document.querySelector('dialog h2').textContent`),'plugins/Second/config.yml');
+  assert.equal(apiCalls.filter(c=>c.path==='/api/files/read').at(-1).query.path,'plugins/Second/config.yml');
+  await clickText('Close');
+  await evaluate(`document.querySelector('[aria-label="Actions for plugins/Second/config.yml"]').click()`);
+  await until(`document.querySelector('details[open] a[download]')`);
+  assert.equal(await evaluate(`new URL(document.querySelector('details[open] a[download]').href).searchParams.get('path')`),'plugins/Second/config.yml');
+  await evaluate(`[...document.querySelector('details[open]').querySelectorAll('button')].find(button=>button.textContent.trim()==='Rename').click()`);
+  await until(`document.querySelector('dialog input[name=name]')`);
+  await evaluate(`(()=>{const input=document.querySelector('dialog input[name=name]');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,'renamed.yml');input.dispatchEvent(new Event('input',{bubbles:true}));document.querySelector('dialog form').requestSubmit()})()`);
+  await until(`!document.querySelector('dialog[open]')`);
+  assert.deepEqual(apiCalls.find(c=>c.path==='/api/files/move').body,{sourcePath:'plugins/Second/config.yml',destPath:'plugins/Second/renamed.yml'});
+  await call('Emulation.setDeviceMetricsOverride',{width:1366,height:900,deviceScaleFactor:1,mobile:false});
+  await screenshot('files-search-desktop');
+  // A real browser FileList includes an empty file and preserves folder paths.
+  await evaluate(`(()=>{const input=document.querySelector('input[webkitdirectory]'),files=new DataTransfer();for(const [name,content] of [['empty.txt',''],['normal.txt','hello']]){const file=new File([content],name);Object.defineProperty(file,'webkitRelativePath',{value:'upload-folder/nested/'+name});files.items.add(file)}input.files=files.files;input.dispatchEvent(new Event('change',{bubbles:true}))})()`);
+  await until(`document.querySelector('.toast-stack')?.textContent.includes('Upload complete.')`);
+  const uploads=apiCalls.filter(c=>c.path==='/api/v2/files/upload');
+  assert.deepEqual(uploads.map(c=>({path:c.query.path,name:c.query.filename,bytes:c.bytes})),[
+    {path:'plugins/upload-folder/nested',name:'empty.txt',bytes:0},
+    {path:'plugins/upload-folder/nested',name:'normal.txt',bytes:5}
+  ]);
+  assert.equal(apiCalls.some(c=>c.path==='/api/v2/files/upload-batch/finish'),true);
+  assert.equal(apiCalls.some(c=>c.path==='/api/v2/files/upload-batch/abort'),false);
+  await evaluate(`document.querySelector('[aria-label="Server root"]').click()`);
+  await until(`document.querySelector('.files-toolbar .search input').value==='' && document.querySelector('.file-name[title="server.properties"]')`);
   await evaluate(`location.hash='server-settings/software'`);
   await until(`document.querySelector('.software-heading img')`);
   assert.equal(await evaluate(`document.body.textContent.includes('Fixed software')`), false);
@@ -223,10 +299,70 @@ try {
   await until(`document.querySelector('.notification-settings')`);
   assert.equal(await evaluate(`window.userSettingsNav===document.querySelector('.settings-navigation')`),true,'User settings navigation must remain mounted');
   await evaluate(`location.hash='players'`);await until(`document.querySelector('.player-face img')`);
+  await evaluate(`location.hash='console'`);await until(`document.querySelector('[aria-label="Server command"]:not(:disabled)')`);
+  await evaluate(`document.querySelector('[aria-label="Server command"]').focus()`);await call('Input.insertText',{text:'/tps'});
+  await evaluate(`document.querySelector('[aria-label="Send command"]').click()`);
+  await until(`document.querySelector('.log-command')?.textContent==='> tps'`);
+  assert.ok(await evaluate(`document.querySelector('[aria-label="Server command"]').disabled`),'Commands echo immediately while pending');
+  await until(`document.querySelector('.console-output').textContent.includes('19.9, 20.0, 20.0')`);
+  await until(`document.querySelector('.console-output').textContent.includes('Fixture server ready')`);
+  assert.equal(await evaluate(`document.querySelectorAll('.log-command').length`),1,'Initial SSE history must retain the command echo');
+  assert.ok(await evaluate(`document.querySelector('.console-output').textContent.includes('19.9, 20.0, 20.0')`),'Initial SSE history must retain command output');
+  assert.equal(apiCalls.filter(c=>c.path==='/api/v2/console/command').at(-1).command,'tps');
+  await evaluate(`document.querySelector('[aria-label="Log level"]').click()`);await until(`document.querySelector('[role=option][data-state]')`);
+  await evaluate(`[...document.querySelectorAll('[role=option]')].find(e=>e.textContent==='Info').click()`);
+  assert.ok(await evaluate(`document.querySelector('.console-output').textContent.includes('19.9, 20.0, 20.0')`),'Log-level filters must not hide command results');
+  await evaluate(`document.querySelector('[aria-label="Server command"]').focus()`);await call('Input.insertText',{text:'version'});await evaluate(`document.querySelector('[aria-label="Send command"]').click()`);
+  await until(`document.querySelector('.console-output').textContent.includes('Second result line')`);
+  for(const stream of consoleStreams)stream.write('data: '+JSON.stringify({type:'update',lines:['[INFO] Fresh live fixture output']})+'\n\n');
+  await until(`document.querySelector('.console-output').textContent.includes('Fresh live fixture output')`);
+  await evaluate(`document.querySelector('[aria-label="Server command"]').focus()`);await call('Input.insertText',{text:'plugins'});await evaluate(`document.querySelector('[aria-label="Send command"]').click()`);
+  await until(`document.querySelector('.console-output').textContent.includes('server returned no text')`);
+  assert.equal(await evaluate(`document.querySelector('.console-output').textContent.includes('Command accepted.')`),false);
+  await evaluate(`document.querySelector('[aria-label="Server command"]').focus()`);await call('Input.insertText',{text:'help'});await evaluate(`document.querySelector('[aria-label="Send command"]').click()`);
+  await until(`document.querySelector('[aria-label="Server command"]').value==='help' && !document.querySelector('[aria-label="Server command"]').disabled`);
+  assert.ok(await evaluate(`document.querySelector('.console-output .log-error')?.textContent.includes('RCON connection failed')`));
+  await until(`!document.querySelector('.toast')`);
+  await screenshot('console-desktop');
+  for(const stream of consoleStreams)stream.write('data: '+JSON.stringify({type:'update',lines:Array.from({length:80},(_,i)=>`[INFO] Resize fixture ${i}: a long console line that wraps across narrow mobile displays and stays readable.`)})+'\n\n');
+  await until(`document.querySelector('.console-output').textContent.includes('Resize fixture 79')`);
+  const atBottom=`(()=>{const n=document.querySelector('.console-output');return n.scrollHeight-n.clientHeight-n.scrollTop<3})()`;
+  await until(atBottom);
+  await call('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});await until(atBottom);
+  await call('Emulation.setDeviceMetricsOverride',{width:1720,height:900,deviceScaleFactor:1,mobile:false});await until(atBottom);
+  await evaluate(`document.querySelector('.console-output').scrollTop=0`);
+  await until(`!document.querySelector('.console-toolbar input[type=checkbox]').checked`);
+  for(const stream of consoleStreams)stream.write('data: '+JSON.stringify({type:'update',lines:['[INFO] Output while reading older history']})+'\n\n');
+  await until(`document.querySelector('.console-output').textContent.includes('Output while reading older history')`);
+  assert.equal(await evaluate(`document.querySelector('.console-output').scrollTop`),0,'Reading older history must not jump to new output');
+  await evaluate(`document.querySelector('.console-toolbar input[type=checkbox]').click()`);await until(atBottom);
+  const restarting={id:'restart-fixture',serverId:'test',serverName:server.name,action:'restart',state:'running',phase:'restarting',requestedAt:new Date().toISOString()};
+  fixtures['/api/v2/power/jobs'].jobs=[restarting];fixtures['/api/v2/metrics'].online=false;
+  await evaluate(`window.dispatchEvent(new CustomEvent('panel:power-queued',{detail:${JSON.stringify(restarting)}}))`);
+  await until(`document.querySelector('.ribbon-status-label')?.textContent==='Restarting'`);
+  assert.equal(await evaluate(`(()=>{const dot=document.querySelector('.ribbon-status .connection-dot').getBoundingClientRect(),label=document.querySelector('.ribbon-status-label').getBoundingClientRect();return dot.right<=label.left})()`),true,'Status dot must not overlap the restart label');
+  assert.equal(await evaluate(`document.querySelector('[aria-label="Server command"]').disabled`),true,'Commands disabled throughout restart');
+  await until(`document.querySelector('.console-offline')?.textContent.includes('Restarting')`);
+  await screenshot('console-restarting-desktop');
+  await evaluate(`location.hash='dashboard'`);await until(`document.querySelector('.server-overview .server-state')?.textContent==='Restarting'`);
+  await screenshot('dashboard-restarting-desktop');
+  await call('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
+  await evaluate(`document.querySelector('.mobile-power-trigger').click()`);await until(`document.querySelector('.mobile-power-dialog')`);
+  assert.ok(await evaluate(`document.querySelector('.mobile-power-dialog').textContent.includes('Restarting')`));
+  await screenshot('power-restarting-mobile');
+  await evaluate(`document.querySelector('.mobile-power-dialog [aria-label="Close dialog"]').click()`);
+  assert.equal(await evaluate(`document.documentElement.scrollWidth<=innerWidth`),true,'Restart status must fit mobile ribbon');
+  await evaluate(`location.hash='servers'`);await until(`document.querySelector('.server-card .server-state')?.textContent==='Restarting'`);
+  await screenshot('servers-restarting-mobile');
+  fixtures['/api/v2/metrics'].online=true;fixtures['/api/v2/power/jobs'].jobs=[{...restarting,state:'complete',phase:'complete'}];
+  await until(`document.querySelector('.server-card .server-state')?.textContent==='Online'`);
+  await clickText('Open server');await until(`document.querySelector('.global-search')`);
+  await call('Emulation.setDeviceMetricsOverride',{width:1720,height:900,deviceScaleFactor:1,mobile:false});
+  await until(`document.querySelector('.power-controls > button.desktop-power-control')?.disabled===false`);
   await evaluate(`document.querySelector('.power-controls > button').click()`);await until(`document.querySelector('dialog[open]')`);
   await clickText('Stop server');await until(`document.querySelector('.toast')`);
   assert.ok(await evaluate(`document.querySelector('.toast-stack').getBoundingClientRect().top<30`));
-  await until(`document.querySelector('.power-controls > button').textContent.includes('Queued')`);
+  await until(`document.querySelector('.power-controls > button').textContent.includes('queued')`);
   assert.equal(await evaluate(`document.querySelector('.power-controls > button').disabled`),true);
   await sleep(2700);assert.equal(await evaluate(`!!document.querySelector('.toast')`),false);
   await clickText('Your servers');
@@ -262,10 +398,16 @@ try {
   await call('Page.addScriptToEvaluateOnNewDocument',{source:"Object.defineProperty(navigator,'standalone',{value:true,configurable:true})"});
   await call('Page.reload');await until(`document.querySelector('.server-card')`);assert.equal(await evaluate(`!!document.querySelector('.pwa-welcome')`),false);
   assert.equal(await evaluate(`document.documentElement.scrollWidth <= innerWidth`), true);
-  console.log('PASS: full-page creation alignment, stable settings sidebars, notification inbox interactions, pending power feedback, mobile/desktop layouts, nested dropdown scroll locking, four-column marketplace, compact ports, player faces, queued-action toast timing, PWA browser/login/standalone gates, and navigation.');
+  assert.deepEqual(runtimeErrors,[],'No uncaught exceptions or console errors');
+  console.log('PASS: recursive Files search, duplicate-path edit/download/rename, empty-file folder upload and browse restoration; console replies/SSE/filters, restart states, creation, notifications, settings, marketplace and navigation. Headless Edge, local fixtures, 390px/1366px/1720px, no runtime errors.');
 } finally {
-  ws?.close();
+  if (ws && ws.readyState !== WebSocket.CLOSED) await new Promise(resolve => {
+    const timeout = setTimeout(resolve, 1000);
+    ws.addEventListener('close', () => { clearTimeout(timeout); resolve(); }, { once: true });
+    ws.close();
+  });
   browser.kill();
+  for (const stream of consoleStreams) stream.end();
   http.closeAllConnections();
   http.close();
   await sleep(300);

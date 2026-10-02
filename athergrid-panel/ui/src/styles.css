@@ -30,6 +30,7 @@
   --accent-ink: #09281e;
   --danger: #ff8f98;
   --success: #80d6b3;
+  --warning: #e9bd74;
   --sidebar-compact: 76px;
   --sidebar-expanded: 260px;
   --topbar-height: 64px;
@@ -51,6 +52,7 @@
   --border-strong: #bdc9d1;
   --danger: #bf3247;
   --success: #087b53;
+  --warning: #946411;
   --shadow: 0 16px 48px #253a461b;
   color-scheme: light;
 }
@@ -1312,6 +1314,15 @@ code {
 }
 .file-name small {
   display: none;
+}
+.file-search .file-name small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 400;
+  margin-top: 3px;
 }
 .file-size,
 .file-date {
@@ -4798,6 +4809,15 @@ dialog:has(.editor-body) .modal-footer {
 .server-state { display: inline-flex; align-items: center; gap: 7px; font-size: 11px; padding: 6px 10px; border-radius: 6px; background: var(--surface-soft); }
 .server-state.online { color: var(--success); }
 .server-state.offline { color: var(--danger); }
+.server-state:is(.queued, .starting, .stopping, .restarting), .ribbon-status:is(.queued, .starting, .stopping, .restarting) { color: var(--warning); }
+.connection-dot:is(.queued, .starting, .stopping, .restarting) { background: var(--warning); }
+.ribbon-status { display: inline-flex; align-items: center; gap: 7px; }
+.ribbon-status:is(.queued, .starting, .stopping, .restarting) .connection-dot { position: static; }
+.ribbon-status-label { font-size: 11px; font-weight: 600; white-space: nowrap; }
+@media (max-width: 767px) {
+  .ribbon-status:is(.queued, .starting, .stopping, .restarting) > svg { display: none; }
+  .ribbon-status-label { font-size: 10px; }
+}
 .hub-footer { border-top: 0; margin-top: 20px; padding-top: 0; }
 /* File selection is a checkbox, while preferences remain switches. */
 .player-face { display: grid; place-items: center; width: 36px; height: 36px; flex: 0 0 36px; overflow: hidden; border-radius: 8px; background: var(--accent-soft); color: var(--accent); font-size: 12px; }

@@ -28,9 +28,9 @@ function keepManagedProperties(importedFile: string, currentFile: string, server
   const managed: Record<string, string | undefined> = {
     "server-ip": currentValue("server-ip") || "",
     "server-port": String(server.port),
-    "enable-rcon": currentValue("enable-rcon") || "true",
-    "rcon.port": currentValue("rcon.port") || String(server.rconPort || 25575),
-    "rcon.password": currentValue("rcon.password") || server.rconPassword || "",
+    "enable-rcon": "true",
+    "rcon.port": String(server.rconPort || 25575),
+    "rcon.password": server.rconPassword || currentValue("rcon.password") || "",
     "enable-query": currentValue("enable-query"),
     "query.port": currentValue("query.port"),
   };
@@ -98,7 +98,7 @@ export function registerServerImport(router: any, app: any, d: any,
     const stat = fs.statfsSync(directory);
     return stat.bavail * stat.bsize > bytes + 1024 ** 3;
   }
-  async function receive(req: any, target: string, limitBytes: number | null, taskId?: string) {
+  async function receive(req: any, target: string, limitBytes: number | null, taskId?: string, allowEmpty = false) {
     const announced = Number(req.headers["content-length"]);
     if (limitBytes !== null && Number.isFinite(announced) && announced > limitBytes)
       throw Object.assign(new Error("This upload exceeds the configured size limit."), { status: 413 });
@@ -117,7 +117,7 @@ export function registerServerImport(router: any, app: any, d: any,
       callback(null, chunk);
     } });
     await pipeline(req, guard, fs.createWriteStream(target, { flags: "wx", mode: 0o600 }));
-    if (!bytes) throw Object.assign(new Error("Choose a non-empty file."), { status: 400 });
+    if (!bytes && !allowEmpty) throw Object.assign(new Error("Choose a non-empty ZIP archive."), { status: 400 });
     return bytes;
   }
   router.get("/api/v2/upload-settings", (c: any) =>
@@ -146,7 +146,7 @@ export function registerServerImport(router: any, app: any, d: any,
     tasks.update(backup.id, { state: "running" });
     let release: (() => void) | undefined;
     try {
-      release = safety.acquire(server.id);
+      release = await safety.lock(server.id);
       await safety.checkpoint(server, "Before folder upload");
       tasks.complete(backup.id);
     } catch (error) {
@@ -204,8 +204,8 @@ export function registerServerImport(router: any, app: any, d: any,
     try {
       const policy = readPolicy();
       const bytes = await receive(req, temporary, policy.limitFiles ? policy.fileMb * 1024 ** 2 : null,
-        batch?.taskId || req.panelTaskId);
-      const release = safety.acquire(server.id);
+        batch?.taskId || req.panelTaskId, true);
+      const release = await safety.lock(server.id);
       try {
         if (!batch) {
           const backup = tasks.begin("backup", `Backing up before file upload - ${server.name}`, server.id, "Archiving current server");

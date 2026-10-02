@@ -48,6 +48,7 @@ The `require('./ui/dist-server/operations.cjs')` registration in `server.js` pre
 - Rejects `POST /api/software/switch`: the current flow creates another server to choose a different engine.
 - Observes successful existing mutations to track restart reasons and clear relevant caches.
 - Registers the shared backup/mutation gate and the queued power handler before the older routes, and checks extension compatibility.
+- Registers background full-backup/restore and extension-index routes before the generic safety middleware and original Express handlers. These jobs own their Tasks lifecycle beyond the immediate 202 response.
 
 Consequently, finding an older implementation lower in `server.js` does not prove that handler receives requests. Check the adapter first for these route names.
 
@@ -63,14 +64,16 @@ The inspected panel uses JSON files and disk-backed sessions. The product brief'
 | `athergrid-panel/data/restart-state.json` | `operations.cts`: changes awaiting a Minecraft restart |
 | `athergrid-panel/data/power-jobs.json` | `power.cts`: queued/running actions and the latest 40 terminal jobs; interrupted jobs become failed after a panel restart |
 | `athergrid-panel/data/notifications.json` | `notifications.cts`: latest 200 alerts, recipient account IDs, per-account read/dismiss state; independent of device push permission |
-| `athergrid-panel/data/safety-backups/<server-id>/<timestamp-id>/` | `safety.cts`: verified `server.tar.gz` plus protected `metadata.json`, outside the Minecraft directory |
+| `athergrid-panel/data/safety-backups/<server-id>/<timestamp-id>/` | `safety.cts`: immutable `server/` snapshot plus protected `metadata.json`; verified `server.tar.gz` fallback without rsync; outside the Minecraft directory |
+| `athergrid-panel/data/java-unit-backups/` | `java-runtime.cts`: original unit before changing the per-server Java executable |
+| `athergrid-panel/data/tasks.json` | `tasks.cts`: shared progress and terminal history; interrupted tasks fail after panel restart |
 | `athergrid-panel/data/dns-backups/` | `namecom-dns.js`: affected provider records before DNS reconciliation |
 | `athergrid-panel/data/issues.json` | `issues.cts`: incidents, monitoring state, and diagnosis usage |
 | `athergrid-panel/data/ai-settings.json`, `data/ai.key` | `issues.cts`: AI settings and encryption key |
 | `athergrid-panel/data/smtp.json`, `data/smtp.key`, `data/reset-tokens.json` | `recovery.cts`: SMTP settings, encryption key, and hashed reset tokens |
 | `athergrid-panel/vapid.json`, `subscriptions.json` | `server.js`: push keys and subscriptions |
 | `<server-dir>/.athergrid_software.json`, `.athergrid_ports.json` | Per-server software and port state; older fallback files are panel-root `software.json` and `ports.json` |
-| `<plugins-or-mods-dir>/.athergrid_installed.json` | `server.js`: installed-extension index |
+| `<plugins-or-mods-dir>/.athergrid_installed.json` | `extension-index.cts`: JAR identity, verified hash matches, unverified name associations and icons; `server.js` remains a read adapter |
 | `<server-dir>/server.properties`, `server-icon.png`, `plugins/`, `mods/`, world folders, `logs/`, `backups/` | Minecraft data read or changed through panel operations |
 
 These are runtime locations and may not exist in a fresh checkout. Encrypted SMTP/AI settings depend on their corresponding key files. Credential values do not belong in this map.
@@ -83,7 +86,8 @@ Metrics history and request caches are in memory. The frontend retains up to 120
 | --- | --- |
 | Minecraft service state, power, hardware limits, process metrics | `server.js`, `hardware-logs.js`, `operations.cts`, `power.cts`, `safety.cts` |
 | RCON commands and player operations | `executeRcon()` in `server.js`; consumers in existing and v2 handlers |
-| Modrinth search, metadata, installation and indexing | `server.js` plus marketplace/installed-JAR reads in `operations.cts` |
+| Modrinth search, metadata, installation and indexing | `server.js`, `operations.cts`, `extension-index.cts` |
+| Full backup/restore and Java runtime selection/installation | `backups.cts`, `safety.cts`, `java-runtime.cts`, `creation.cts` |
 | Paper/Folia, Purpur, Fabric, Vanilla releases | `releases.cts`, `creation.cts`, software handlers in `operations.cts` |
 | Name.com DNS | `namecom-dns.js`, called by creation and the domain endpoint |
 | SMTP password recovery | `recovery.cts` |

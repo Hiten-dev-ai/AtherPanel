@@ -6,6 +6,8 @@ import {
   type ReactNode,
 } from "react";
 import { useResource } from "./api";
+import type { PowerJob } from "./Notifications";
+import { serverState } from "./serverState";
 export type Metrics = {
   time: number;
   online: boolean;
@@ -23,9 +25,9 @@ export type Metrics = {
   networkTxBps: number;
   restartReasons: { label: string; at: string }[];
 };
-type State = ReturnType<typeof useResource<Metrics>> & { history: Metrics[] };
+type State = ReturnType<typeof useResource<Metrics>> & { history: Metrics[]; connection: ReturnType<typeof serverState> };
 const Context = createContext<State>(null!);
-export function MetricsProvider({ children }: { children: ReactNode }) {
+export function MetricsProvider({ children, pending }: { children: ReactNode; pending?: PowerJob }) {
   const resource = useResource<Metrics>("/api/v2/metrics", 5000);
   const [history, setHistory] = useState<Metrics[]>([]);
   useEffect(() => {
@@ -33,7 +35,7 @@ export function MetricsProvider({ children }: { children: ReactNode }) {
       setHistory((old) => [...old, resource.data!].slice(-120));
   }, [resource.data]);
   return (
-    <Context.Provider value={{ ...resource, history }}>
+    <Context.Provider value={{ ...resource, history, connection: serverState(resource.data?.online, pending, !!resource.error) }}>
       {children}
     </Context.Provider>
   );

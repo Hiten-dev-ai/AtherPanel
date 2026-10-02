@@ -65,8 +65,9 @@ function ExtensionManager({ server }: { server?: Server }) {
     [project, setProject] = useState<Project | null>(null),
     [installIntent, setInstallIntent] = useState(false),
     [busy, setBusy] = useState(false);
-  const resource = useResource<{ items: Extension[] }>(
+  const resource = useResource<{ items: Extension[]; indexing?: boolean }>(
       `/api/v2/extensions?type=${type}`,
+      5000,
     ),
     market = useResource<{ hits: Project[] }>(
       tab === "marketplace"
@@ -153,6 +154,7 @@ function ExtensionManager({ server }: { server?: Server }) {
           }}
         />
       <div className="toolbar">
+        {resource.data?.indexing && <span className="muted" role="status">Syncing metadata…</span>}
         <Tabs
           items={[
             ["installed", "Installed"],
@@ -215,7 +217,7 @@ function ExtensionManager({ server }: { server?: Server }) {
               setBusy(true);
               await run(
                 () => mutate(`/api/${type}s/sync-index`),
-                "Metadata refreshed.",
+                "Metadata sync queued.",
               );
               await resource.reload();
               setBusy(false);

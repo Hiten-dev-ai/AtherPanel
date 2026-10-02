@@ -41,6 +41,7 @@ export interface Status {
 }
 export interface FileItem {
   name: string;
+  path?: string;
   isDirectory: boolean;
   sizeBytes: number;
   mtime: string;
@@ -49,6 +50,8 @@ export interface FileItem {
 export interface FileList {
   currentPath: string;
   items: FileItem[];
+  truncated?: boolean;
+  skippedDirectories?: number;
 }
 export interface Hardware {
   cpuThreads: number;

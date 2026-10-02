@@ -420,7 +420,7 @@ function Inventory({ player, close }: { player: string; close: () => void }) {
 function Backups() {
   const resource = useResource<{
     backups: { name: string; sizeMb: string; createdAt: string }[];
-  }>("/api/backups");
+  }>("/api/backups", 5000);
   const [query, setQuery] = useState("");
   const { act } = useUI();
   const backups =
@@ -440,7 +440,7 @@ function Backups() {
             act({
               title: "Create backup",
               description:
-                "Create an archive of the selected server. This can take a few minutes.",
+                "Back up worlds, plugins, configuration, player lists and server software. You can follow progress in Tasks.",
               submit: "Create backup",
               onSubmit: () => mutate("/api/backups/create"),
               after: resource.reload,
@@ -476,7 +476,7 @@ function Backups() {
               <span className="backup-name">
                 <strong title={b.name}>{b.name}</strong>
                 <small>
-                  {b.sizeMb} MB · {date(b.createdAt)}
+                  {b.name.startsWith("server_backup_") ? "Full server" : "Legacy partial backup"} · {b.sizeMb} MB · {date(b.createdAt)}
                 </small>
               </span>
               <span className="backup-size">{b.sizeMb} MB</span>

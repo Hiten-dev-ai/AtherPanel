@@ -14,11 +14,15 @@ All paths in this table are under `athergrid-panel/ui/server/`.
 | [app.ts](../../athergrid-panel/ui/server/app.ts) | `createApp`; `/healthz`, `/api/*` proxy, origin checks, headers, static bundle, SPA fallback |
 | [operations.cts](../../athergrid-panel/ui/server/operations.cts) | `register(app, d)`; Express/Hono bridge, v2 auth/scoping, metrics, console, identity, extensions, search, software, restart tracking |
 | [creation.cts](../../athergrid-panel/ui/server/creation.cts) | `registerCreation`; software versions and dedicated server provisioning |
-| [safety.cts](../../athergrid-panel/ui/server/safety.cts) | `createSafety`, `registerSafety`, `needsSafetyBackup`; per-server gates and verified archives before mutations |
+| [safety.cts](../../athergrid-panel/ui/server/safety.cts) | `createSafety`, `lock`, `checkpoint`, `registerSafety`, `needsSafetyBackup`; FIFO gate and complete immutable snapshots before mutations |
 | [power.cts](../../athergrid-panel/ui/server/power.cts) | `registerPower`; immediate 202 responses, per-server serial power queue, terminal job history and alerts |
+| [backups.cts](../../athergrid-panel/ui/server/backups.cts) | `registerBackups`, `validateBackupEntries`; full backup/restore jobs, archive validation and stopped-root swap |
+| [java-runtime.cts](../../athergrid-panel/ui/server/java-runtime.cts) | `recommendedJava`, `ensureJava`, `preparePower`, `waitForReady`; compatible Java installation, unit pinning, managed port/RCON repair and startup readiness |
+| [extension-index.cts](../../athergrid-panel/ui/server/extension-index.cts) | `readDescriptor`, `needsIndex`, `syncInstalledIndex`; bounded JAR reads, streamed hashes and marketplace reconciliation |
 | [notifications.cts](../../athergrid-panel/ui/server/notifications.cts) | `notificationStore`, `registerNotifications`; persisted alert inbox and per-account read/dismiss actions |
 | [tasks.cts](../../athergrid-panel/ui/server/tasks.cts) | `createTaskStore`, `registerTaskFeed`; shared persisted task feed for backups, transfers, updates and power actions |
 | [server-import.cts](../../athergrid-panel/ui/server/server-import.cts) | `registerServerImport`; streaming file/folder upload, upload policy, staged ZIP import and full directory swap |
+| [file-search.cts](../../athergrid-panel/ui/server/file-search.cts) | `searchFiles`; asynchronous recursive name/path search, server-relative results and explicit traversal limits |
 | [server-import-zip.cts](../../athergrid-panel/ui/server/server-import-zip.cts) | `inspectServerZip`, `extractServerZip`; JAR identity check and bounded ZIP extraction |
 | [releases.cts](../../athergrid-panel/ui/server/releases.cts) | `json`, `resolveRelease`, `downloadRelease`; publisher requests, download validation/checksums/retries |
 | [issues.cts](../../athergrid-panel/ui/server/issues.cts) | `registerIssues`, `redact`, `classifyIncident`; monitoring, incident records, AI configuration and diagnosis |
@@ -30,14 +34,18 @@ All paths in this table are under `athergrid-panel/ui/server/`.
 | Endpoint or family | Owner | Purpose |
 | --- | --- | --- |
 | `GET /api/v2/metrics` | `operations.cts` | Selected service metrics and restart reasons |
-| `/api/v2/console/{tail,stream,command}` | `operations.cts` | Log history, SSE stream, RCON commands |
+| `/api/v2/console/{tail,stream,command}` | `operations.cts`, `server.js` `executeRcon` | Log history/SSE and validated RCON commands; raw multiline `response`, `hasOutput`, explicit `notice` for empty replies |
 | `/api/v2/identity`, `/api/v2/icon` | `operations.cts` | Name, MOTD, icon reads/updates |
 | `/api/v2/online-players`, `/api/v2/players/known` | `operations.cts` | Dashboard player list and known players |
 | `/api/v2/marketplace`, `/api/v2/extensions` | `operations.cts` | Compatible marketplace results and installed-JAR metadata |
-| `/api/v2/search` | `operations.cts` | Server-scoped search |
+| `POST /api/{plugins,mods}/sync-index` | `operations.cts`, `extension-index.cts` | Immediate 202; reconcile installed files in the background |
+| `/api/v2/search` | `operations.cts` | Global player, extension and setting search |
+| `GET /api/v2/files/search?q=…` | `operations.cts`, `file-search.cts` | Search all selected-server folders by name/path; never follows symlinks or reads file contents |
 | `/api/v2/software`, `/api/v2/software/update-status`, `POST /api/v2/software/update` | `operations.cts` | Release availability, update jobs, progress |
 | `GET /api/v2/software/versions`, `POST /api/v2/servers/create` | `creation.cts` | Creation choices and server provisioning |
 | `GET /api/v2/power/jobs`, `POST /api/server/power` | `power.cts` | Job status/history and queued start, stop, restart; intercepts the older Express power handler |
+| `GET /api/v2/java` | `java-runtime.cts`, registered in `operations.cts` | Recommended, installed and configured Java majors |
+| `POST /api/backups/{create,restore}` | `backups.cts` | Immediate 202 and task progress; intercepts the original Express handlers |
 | `GET/POST /api/v2/notifications` | `notifications.cts` | Current account's inbox; `read` or `dismiss`, optionally targeting one notification ID |
 | `GET /api/v2/tasks` | `tasks.cts` | Shared task history for every signed-in panel user |
 | `GET/PATCH /api/v2/upload-settings` | `server-import.cts` | Admin-only file/ZIP size policy |
@@ -65,12 +73,12 @@ Most existing endpoints are in [athergrid-panel/server.js](../../athergrid-panel
 | Original console routes | `/api/console/command`, `/api/console/stream`; React uses v2 console routes |
 | Players and inventory | `/api/players`, `/api/players/action`, `/api/players/inventory`, `parseMinecraftInventory` |
 | Files and path protection | `isBlockedPath`, `resolveSafePath`, `/api/files/{list,read,save,delete,create,move,download,upload}` |
-| Backups | `/api/backups`, `/api/backups/create`, `/api/backups/restore`, `/api/backups/download/:name`, `DELETE /api/backups/:name` |
+| Backup reads/deletion | `/api/backups`, `/api/backups/download/:name`, `DELETE /api/backups/:name`; create/restore are intercepted by `backups.cts` |
 | Server properties | `/api/config`, `validateConfigUpdates` |
 | Port records and listening status | `/api/ports`, `/api/ports/:port`, `getCustomPorts`, `saveCustomPorts`, `portIsListening` |
 | Worlds | `/api/worlds`, `/api/worlds/set-active`, `/api/worlds/reset-dimension`, `/api/worlds/create` |
 | Software state and older catalog | `getSoftwareState`, `saveSoftwareState`, `/api/software`, `/api/software/versions`, `/api/software/catalog` |
-| Extension indexing | `computeFileSha1`, `loadInstalledIndex`, `saveInstalledIndex`, `syncDirectoryWithModrinth` |
+| Extension index adapters | `loadInstalledIndex`, `saveInstalledIndex`; `syncDirectoryWithModrinth` delegates to `extension-index.cts` |
 | Plugin/mod operations | `/api/plugins*`, `/api/mods*`; upload, toggle, delete, URL install, index sync |
 | Modrinth | `/api/modrinth/search`, `/api/modrinth/project/:id`, project versions, `/api/modrinth/install` |
 | Curated plugin configuration | `/api/plugin-configs/modules`, `/api/plugin-configs/save`, `/api/plugin-configs/files`, `/api/plugin-configs/file` |
@@ -81,11 +89,19 @@ The older creation/update/power implementations remain in this file, but their o
 
 ## Mutation and download guarantees
 
-`registerSafety` runs before API mutations. File edits, extension changes, configuration, ports, world changes, player actions, restore, domain changes, identity edits, server deletion, and non-read-only console commands require a verified snapshot. Hardware allocation edits only change the systemd unit: `hardware-logs.js` saves its original contents for rollback and skips the expensive world archive. Power and software jobs acquire the same per-server gate explicitly. Manual backups share the gate. A failed snapshot prevents the requested mutation. See [backup contents and recovery](../changes/2026-09-22-panel-reliability.md#safety-backups-and-recovery).
+File search scans the entire selected root asynchronously, matches case-insensitive relative paths, and skips symlinks. It returns at most 500 matches, visits at most 100,000 entries and spends at most ten seconds traversing; `truncated`/`limit` report incomplete searches, and `skippedDirectories` reports unreadable folders. The Files page debounces input by 250ms, shows full paths, and uses them for every result action. Ordinary binary uploads accept zero-byte files, including batch members; ZIP imports still require a non-empty archive. See [October 2 verification](../changes/2026-10-02-files-search-and-upload.md).
 
-Routine graceful start/stop/restart holds the gate but does not archive the server. Already-satisfied start/stop requests complete without a redundant systemctl command. The queue reports waiting/starting/stopping/restarting phases; command failure is preserved in job history. Software replacement and other risky mutations still require their verified snapshots. See [power delay diagnosis](../changes/2026-09-22-panel-refinement.md#power-queue).
+Console commands normalize a leading slash and reject CR/LF/NUL or more than 1,000 characters before execution. Read-only list/TPS/version/plugin/help queries (including supported vanilla namespaces), whitelist/ban lists, seed, time queries and one-argument gamerule reads skip safety copying. Mutating and unknown plugin commands retain snapshots. If exact `tps` returns no RCON text, `executeRcon` tries `spigot:tps` on the same connection and accepts only a TPS response; other silent commands are not repeated. Empty v2 replies are no longer replaced with fabricated command output. See [console evidence](../changes/2026-09-30-console-and-status.md).
 
-The React Files page now uploads raw binary to `/api/v2/files/upload`; this retains the safety backup gate. Multi-file and folder uploads create one verified backup before the batch and preserve browser-provided folder paths within the selected server directory. The legacy base64 `/api/files/upload` remains for older clients. ZIP import requires a matching installed `server.jar` SHA-256, `server.properties`, and a stopped server. It creates a verified archive, extracts into a sibling staging directory, then renames the whole active server directory out of the way and installs the new directory. It preserves panel-owned `.athergrid_*` files, EULA, and managed port/RCON settings. The old full directory remains under `.atherpanel-preimport-*` beside the server root. See [the import contract and recovery path](../changes/2026-09-23-import-and-transfers.md).
+`registerSafety` guards risky API mutations. File edits, extension changes, configuration, ports, worlds, player actions, domain changes, identity edits, deletion, and non-read-only console commands require a complete snapshot. Hardware allocation edits back up their systemd unit in `hardware-logs.js`. Power, software, and backup jobs explicitly share the FIFO gate. `backups.cts` is registered before the generic safety middleware to own its asynchronous lifecycle. A failed snapshot blocks the mutation.
+
+On hosts with `rsync`, safety copies the full root to `data/safety-backups/<id>/<timestamp-id>/server/`, excluding nested `backups/`, `logs/`, and software-update temporary files. Unchanged files link to a previous complete snapshot, never to live files. Protected `metadata.json` records completeness, server registry details and the service unit. Hosts without rsync retain the verified tar fallback. No compression runs inside a normal save. `/api/files/save` uses a temporary file and atomic rename; request-bound saves expose waiting/copying/saving phases in Tasks. Manual full backups release the gate after the immutable copy, compress and verify in the background, then rename the final archive. Full restore validates paths/types and swaps a staged root while stopped; legacy partial archives retain unarchived files. See [current recovery details](../changes/2026-09-30-pixelplop-reliability.md#snapshots-and-backup-recovery).
+
+Routine graceful power actions hold the gate without a whole-server archive. Already-satisfied requests skip redundant systemctl commands. Before startup, `preparePower` installs/selects the compatible Java runtime and backs up the original unit before pinning its executable, preserving heap/CPU flags. Managed game/RCON repairs require a full snapshot. Start/restart completes only when RCON responds; an exited/restarted process or three-minute readiness deadline produces a failed job. Tasks report runtime installation and Minecraft loading phases. See [runtime and live evidence](../changes/2026-09-30-pixelplop-reliability.md).
+
+Installed-extension reads return local descriptor data immediately and trigger background indexing when JAR identity or index coverage changes. Hashes stream without buffering entire JARs; bounded publisher requests reconcile verified versions/icons. Unique exact name matches may supply a project/icon while remaining explicitly unverified; ambiguous or unpublished plugins stay custom. Changed files are rehashed and removed files pruned. The React view polls completion; both legacy and v2 consumers use the same persisted index.
+
+The React Files page uploads raw binary to `/api/v2/files/upload` under the safety gate. Multi-file and folder uploads create one complete snapshot before the batch and preserve browser-provided paths within the selected directory. The legacy base64 `/api/files/upload` remains for older clients. ZIP import requires a matching installed `server.jar` SHA-256, `server.properties`, and a stopped server. It snapshots the current root, extracts into a sibling stage, then swaps the whole directory. It preserves panel-owned `.athergrid_*` files and EULA, and enforces the managed game port, RCON port/password and enabled RCON even if the imported properties disabled it. The old full directory remains under `.atherpanel-preimport-*` beside the server root. See [the import contract and recovery path](../changes/2026-09-23-import-and-transfers.md).
 
 `sendPushNotification` records the same real event through `notificationStore` before attempting device delivery. The inbox retains the latest 200 events globally with their active recipient account IDs. Read/clear changes affect only the requesting account. Existing push history is not backfilled. Inbox actions never subscribe/unsubscribe a device.
 

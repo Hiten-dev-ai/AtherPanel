@@ -1,4 +1,5 @@
 import { MetricsProvider, useMetrics } from "./metrics";
+import { serverState } from "./serverState";
 import GlobalSearch from "./GlobalSearch";
 import { dismissSearchHistory } from "./searchHistory";
 import ThemeButton from "./ThemeButton";
@@ -293,6 +294,7 @@ export default function App() {
         theme={toggleTheme}
         logout={logout}
         go={go}
+        jobs={powerJobs}
       />
     );
   const initials = user.displayName
@@ -302,7 +304,7 @@ export default function App() {
     .slice(0, 2)
     .toUpperCase();
   return (
-    <MetricsProvider key={server?.id || "account"}>
+    <MetricsProvider key={server?.id || "account"} pending={powerJobs.find(j => j.serverId === server?.id && ["queued", "running"].includes(j.state))}>
       <div className={`workspace ${drawer ? "drawer-open" : ""}`}>
         {drawer && (
           <button
@@ -420,7 +422,7 @@ export default function App() {
             <GlobalSearch go={go} server={!!server} />
             {server ? (
               <div className="ribbon-actions">
-                <ServerStatus pending={powerJobs.find(j => j.serverId === server.id && ["queued", "running"].includes(j.state))} />
+                <ServerStatus />
                 <NotificationCenter go={go} />
                 <ThemeButton preference={user.preferences.theme} onClick={() => void toggleTheme()} />
                 <PowerControls serverId={server.id} act={act} jobs={powerJobs} />
@@ -501,12 +503,11 @@ export default function App() {
     </MetricsProvider>
   );
 }
-function ServerStatus({ pending }: { pending?: PowerJob }) {
-  const { data, error } = useMetrics();
-  const state = !data || error ? "unknown" : data.online ? "online" : "offline";
-  const label = pending ? `Server ${pending.phase || "queued"}` : error ? "Server status unavailable" : !data ? "Checking server" : data.online ? "Server online" : "Server stopped";
-  return <span className={`server-status-icon ribbon-status ${state}`} title={label} aria-label={label}>
+function ServerStatus() {
+  const { connection: { state, label, transitioning } } = useMetrics();
+  return <span className={`server-status-icon ribbon-status ${state}`} title={label} aria-label={`Server ${label.toLowerCase()}`}>
     <ServerIcon size={21} /><i className={`connection-dot ${state}`} />
+    {transitioning && <small className="ribbon-status-label" role="status">{label}</small>}
   </span>;
 }
 function PowerControls({
@@ -524,7 +525,7 @@ function PowerControls({
     dropdown = useRef<HTMLDetailsElement>(null);
   const { run } = useUI();
   const pending = jobs.find(j => j.serverId === serverId && ["queued", "running"].includes(j.state));
-  const pendingLabel = pending?.state === "queued" ? "Queued" : pending?.action === "start" ? "Starting" : pending?.action === "stop" ? "Stopping" : "Restarting";
+  const pendingLabel = status.connection.label;
   useEffect(() => {
     const completed = () => { void status.reload(); };
     window.addEventListener("panel:power-complete", completed);
@@ -749,6 +750,7 @@ function ServerHub({
   logout,
   theme,
   go,
+  jobs,
 }: {
   user: User;
   open: (s: Server) => void;
@@ -756,8 +758,9 @@ function ServerHub({
   logout: () => void;
   theme: () => void;
   go: (route: string) => void;
+  jobs: PowerJob[];
 }) {
-  const resource = useResource<{ servers: Server[] }>("/api/servers"),
+  const resource = useResource<{ servers: Server[] }>("/api/servers", 5000),
     [search, setSearch] = useState(""),
     [filter, setFilter] = useState("all");
   const { act } = useUI();
@@ -765,9 +768,10 @@ function ServerHub({
     go("create-server");
   }
   const allServers = resource.data?.servers || [];
+  const stateFor = (s: Server) => serverState(s.isOnline, jobs.find(j => j.serverId === s.id && ["queued", "running"].includes(j.state)));
   const servers = allServers.filter((s) =>
     `${s.name} ${s.domain} ${s.software}`.toLowerCase().includes(search.toLowerCase()) &&
-    (filter === "all" || (filter === "online" ? s.isOnline : !s.isOnline)),
+    (filter === "all" || stateFor(s).state === (filter === "online" ? "online" : "offline")),
   );
   return (
     <div className="server-hub">
@@ -791,7 +795,7 @@ function ServerHub({
       <main className="hub-content">
         <div className="hub-welcome">
           <span>Welcome back, {user.displayName.split(" ")[0]}</span>
-          <span className="hub-live-summary"><i className="connection-dot online" />{allServers.filter(s => s.isOnline).length} online <span>·</span> {allServers.reduce((n, s) => n + s.playerCount, 0)} players connected</span>
+          <span className="hub-live-summary"><i className="connection-dot online" />{allServers.filter(s => stateFor(s).state === "online").length} online <span>·</span> {allServers.reduce((n, s) => n + s.playerCount, 0)} players connected</span>
         </div>
         <Header
           title="Your servers"
@@ -822,7 +826,7 @@ function ServerHub({
                   <span className="large-icon server-status-icon">
                     <ServerAvatar src={`/api/v2/icon?serverId=${encodeURIComponent(s.id)}`} size={54} />
                     <i
-                      className={`connection-dot ${s.isOnline ? "online" : "offline"}`}
+                      className={`connection-dot ${stateFor(s).state}`}
                     />
                   </span>
                   <div>
@@ -841,7 +845,7 @@ function ServerHub({
                   <div><small><Cpu size={13} />Memory</small><strong>{s.memory ? ram(s.memory.used) : s.isOnline ? "—" : "0 MB"}</strong></div>
                 </div>
                 <div className="server-card-footer">
-                  <span className={`server-state ${s.isOnline ? "online" : "offline"}`}><i className={`connection-dot ${s.isOnline ? "online" : "offline"}`} />{s.isOnline ? "Online" : "Stopped"}</span>
+                  <span className={`server-state ${stateFor(s).state}`}><i className={`connection-dot ${stateFor(s).state}`} />{stateFor(s).label}</span>
                   <Button kind="primary" onClick={() => open(s)}>
                     Open server
                     <ChevronRight size={16} />

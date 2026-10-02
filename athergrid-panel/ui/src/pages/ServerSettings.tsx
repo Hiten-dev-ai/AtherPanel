@@ -224,6 +224,7 @@ function Identity({
   );
 }
 function SoftwareUpdates() {
+  const java = useResource<{ recommended:number; installed:number[]; configuredMajor:number|null }>("/api/v2/java", 10000);
   type Update = { phase: string; bytes: number; total: number; attempt: number; error?: string; message?: string };
   const [watching, setWatching] = useState(false);
   const job = useResource<{ update: Update | null }>("/api/v2/software/update-status", watching ? 1000 : 0);
@@ -275,6 +276,8 @@ function SoftwareUpdates() {
                 Latest build <strong>{r.data.latestBuild || "—"}</strong>
               </span>
             </div>
+            {java.data && <p className="muted">Java {java.data.recommended} · automatic selection. Installed: {java.data.installed.join(", ") || "installed when starting"}.</p>}
+            <ErrorBox error={java.error} />
             <ErrorBox error={r.data.upstreamError || update?.error || job.error || ""} />
             {updating && (
               <div className="software-progress" role="status">

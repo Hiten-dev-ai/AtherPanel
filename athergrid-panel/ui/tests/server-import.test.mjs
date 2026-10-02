@@ -33,6 +33,7 @@ test("server ZIP import requires the installed JAR, backs up, and replaces the w
     let backupCount = 0, backupFails = false;
     const safety = { acquire: () => () => {}, checkpoint: async () => { backupCount++; if (backupCount === 1) assert.equal(fs.readFileSync(path.join(root, "old-only.txt"), "utf8"), "old"); if (backupFails) throw new Error("backup failed"); } };
     const tasks = createTaskStore(panelDir);
+    safety.lock = async () => safety.acquire();
     const d = { panelDir, accounts: { current: () => ({ id: "admin", username: "admin", role: "Admin" }) }, requireAuth: (_req, _res, next) => next(), getServersRegistry: () => [server], getServerDir: () => root, isMinecraftRunning: async () => false, acquireLock: () => true, releaseLock: () => {}, isBlockedPath: () => false,
       resolveSafePath: (relative, base) => { const target = path.resolve(base, relative); assert.ok(target === base || target.startsWith(base + path.sep)); return target; } };
     registerServerImport(router, app, d, safety, tasks, () => {});

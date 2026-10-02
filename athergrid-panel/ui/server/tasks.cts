@@ -76,10 +76,9 @@ export function registerTaskFeed(app: any, d: any, tasks: ReturnType<typeof crea
     const route = req.path;
     const method = req.method;
     let kind = "", verb = "";
-    if (method === "POST" && route === "/api/backups/create") {
-      kind = "backup"; verb = "Creating backup";
-    } else if (method === "POST" && route === "/api/backups/restore") {
-      kind = "restore"; verb = "Restoring backup";
+    // Backup jobs own their lifecycle beyond the immediate 202 response.
+    if (method === "POST" && ["/api/files/save", "/api/config", "/api/plugin-configs/file", "/api/plugin-configs/fields", "/api/plugin-configs/save"].includes(route)) {
+      kind = "save"; verb = "Saving server configuration";
     } else if (method === "POST" && ["/api/files/upload", "/api/v2/files/upload", "/api/v2/server-import/upload"].includes(route) && !req.query?.batchId) {
       kind = "upload"; verb = route.includes("server-import") ? "Uploading server ZIP" : "Uploading file";
     } else if (method === "GET" && (
