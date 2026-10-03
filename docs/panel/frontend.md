@@ -1,8 +1,10 @@
 # Frontend map
 
-[Documentation index](../README.md) · [Backend](backend.md)
+[Project map](../PROJECT_MAP.md) · [Documentation index](../README.md) · [Backend](backend.md)
 
 The current panel lives in [athergrid-panel/ui/src/](../../athergrid-panel/ui/src/). File names in the following tables link to that source.
+
+Ownership/imports, API consumers, entry points and representative state flows rechecked on 2026-10-03. Every frontend/configuration/asset file is accounted for in the [inventory](../project-map/inventory.md); exact hash routes are in the [entry-point catalog](../project-map/entry-points.md#frontend-hash-routes). This source review did not execute browser checks.
 
 ## Entry, navigation, and shared state
 
@@ -66,6 +68,16 @@ Files search covers every selected-server folder regardless of the browsed path.
 | [PwaWelcome.tsx](../../athergrid-panel/ui/src/PwaWelcome.tsx), [pwa.ts](../../athergrid-panel/ui/src/pwa.ts) | Install-event capture, logged-in install page and standalone detection |
 | [ServerAvatar.tsx](../../athergrid-panel/ui/src/ServerAvatar.tsx), [icon.ts](../../athergrid-panel/ui/src/icon.ts) | Server avatars and icon input processing |
 | [SoftwareIcon.tsx](../../athergrid-panel/ui/src/SoftwareIcon.tsx) | Software branding; assets and attribution in [public/icons/software/](../../athergrid-panel/ui/public/icons/software/) |
+
+## Relationships, contracts, and verification
+
+`main.tsx` composes `UIProvider` and `App`. App owns auth, hash routing, selection, preferences, power and lazy pages, consuming shared API/metrics/search/notification/avatar/theme primitives. ServerSettings delegates categories to Management/Extensions; Settings composes SMTP/AI/upload/device controls; Dashboard embeds Issues. The screen table above identifies endpoint consumers.
+
+`api.ts` owns scope/cache/deduplication/invalidation and `session-expired` across pages. Metrics and `serverState` share process/job labels across App/Dashboard/Resources/Console. `ui.tsx` and Select share `scrollLock.ts`, affecting dialogs/menus/selects. Files exports `useDirty` to settings/configuration forms. Inspect these consumers before changing shared behavior.
+
+Accounts owns persisted preferences; the browser applies document attributes. Route/metrics/cache/install-dismissal state is local, while jobs/inbox/Tasks have backend persistence and different scopes. Files sends raw binary XHR rather than the ordinary JSON helper. `types.ts` describes client contracts without replacing backend validation.
+
+Configured checks in `athergrid-panel/ui/`: `rtk npm run build`, `rtk npm test` after build, and `rtk proxy node tests/ui-interactions.mjs`. Browser checks use mock APIs, not real Linux/RCON operations. [Verification scopes](../development.md#verification-map) apply; no application checks ran for this documentation-only review.
 
 ## PWA and older UI
 

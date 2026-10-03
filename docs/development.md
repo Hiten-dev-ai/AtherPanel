@@ -1,8 +1,8 @@
 # Development and verification
 
-[Documentation index](README.md)
+[Project map](PROJECT_MAP.md) · [Documentation index](README.md)
 
-Commands below are based on the package scripts inspected on 2026-09-30. This is the ongoing runbook; dated build, test, and deployment evidence is in the [change notes](README.md#read-only-what-the-task-needs), including the [Pixelplop reliability verification](changes/2026-09-30-pixelplop-reliability.md). The session's project instructions require shell commands to use `rtk`.
+Package scripts, compiler/proxy configurations and verification entry points rechecked on 2026-10-03. Commands are configured checks, not newly executed results. Dated build/test/deployment evidence is in the [change notes](README.md#read-only-what-the-task-needs), including [Pixelplop reliability verification](changes/2026-09-30-pixelplop-reliability.md). Session instructions require `rtk`; prefer native wrappers when available.
 
 ## Packages and setup order
 
@@ -40,6 +40,7 @@ Reliable incremental safety snapshots require `rsync` on the Linux host; absence
 Useful test files:
 
 - [ui/tests/files.test.mjs](../athergrid-panel/ui/tests/files.test.mjs): recursive search, duplicate filenames, empty files, symlink containment, explicit search limits, and real HTTP empty/mixed folder uploads with backup and ZIP rejection checks.
+- [ui/tests/server-import.test.mjs](../athergrid-panel/ui/tests/server-import.test.mjs): bounded ZIP inspection, unsafe paths/entries and matching server-JAR import validation.
 
 - [tests/operations.test.js](../athergrid-panel/tests/operations.test.js): extracted original handlers, temporary files, and VM fixtures.
 - [tests/file-save.test.js](../athergrid-panel/tests/file-save.test.js): atomic save, size limits and preserving the original file on failed rename.
@@ -103,4 +104,4 @@ Use the file and symbol tables before a repository-wide search. Example when rip
 rtk rg -n 'SoftwareUpdates|/api/v2/software' athergrid-panel/ui/src/pages/ServerSettings.tsx athergrid-panel/ui/server/operations.cts
 ```
 
-At mapping time, `rtk` was available but `rg` was not on this machine's PATH. PowerShell's `Select-String` and `Get-ChildItem`, invoked through `rtk proxy powershell`, provide a fallback. Exclude `node_modules`, build output, `.git`, artifacts, and `.reference-dealflow` unless the task specifically concerns them.
+The 2026-10-03 session found ripgrep in Codex's bundled `bin` directory, while direct `rtk rg` initially could not resolve it. Add the resolved executable directory to the child process PATH when needed; native `rtk rg` then works. PowerShell `Select-String`/`Get-ChildItem` through `rtk proxy powershell` remain fallbacks for unsupported operations. Scope searches to mapped owners. Coverage audits also inspect hidden/ignored boundaries for first-party source and classify excluded families explicitly.

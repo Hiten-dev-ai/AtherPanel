@@ -1,8 +1,8 @@
 # Panel architecture
 
-[Documentation index](../README.md) · [Frontend](frontend.md) · [Backend](backend.md)
+[Project map](../PROJECT_MAP.md) · [Documentation index](../README.md) · [Frontend](frontend.md) · [Backend](backend.md)
 
-This describes the source and deployment scripts inspected on 2026-09-22. The same service paths and ports were confirmed on the VPS; see the [dated verification record](../changes/2026-09-22-panel-reliability.md) for live observations.
+Source ownership, service/build boundaries and registration order rechecked on 2026-10-03. VPS observations remain historical; see the [dated verification record](../changes/2026-09-22-panel-reliability.md) for live evidence. No live services were checked for this navigation review. [Flows](../project-map/flows.md) trace current boundaries.
 
 ## Services and request flow
 
@@ -67,6 +67,7 @@ The inspected panel uses JSON files and disk-backed sessions. The product brief'
 | `athergrid-panel/data/safety-backups/<server-id>/<timestamp-id>/` | `safety.cts`: immutable `server/` snapshot plus protected `metadata.json`; verified `server.tar.gz` fallback without rsync; outside the Minecraft directory |
 | `athergrid-panel/data/java-unit-backups/` | `java-runtime.cts`: original unit before changing the per-server Java executable |
 | `athergrid-panel/data/tasks.json` | `tasks.cts`: shared progress and terminal history; interrupted tasks fail after panel restart |
+| `athergrid-panel/data/upload-settings.json`, `data/transfers/` | `server-import.cts`: persisted upload limits and staged binary/ZIP transfers; account/server-bound batch/token references are in memory |
 | `athergrid-panel/data/dns-backups/` | `namecom-dns.js`: affected provider records before DNS reconciliation |
 | `athergrid-panel/data/issues.json` | `issues.cts`: incidents, monitoring state, and diagnosis usage |
 | `athergrid-panel/data/ai-settings.json`, `data/ai.key` | `issues.cts`: AI settings and encryption key |

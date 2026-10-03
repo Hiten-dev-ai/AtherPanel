@@ -1,8 +1,8 @@
 # Existing documents and roadmap context
 
-[Documentation index](README.md)
+[Project map](PROJECT_MAP.md) · [Documentation index](README.md)
 
-The repository already contains useful notes. They serve different purposes and were written at different stages. This new `docs/` folder is the current source-navigation map; existing documents remain in their original locations.
+The repository contains useful notes from different stages. `docs/PROJECT_MAP.md` is the stable source-navigation entry point, with inventory, entry points, flows and supporting boundaries under `docs/project-map/`. Authoritative panel/development docs and historical documents remain at their original paths.
 
 ## Document index
 

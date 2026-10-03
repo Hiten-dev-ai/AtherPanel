@@ -1,8 +1,10 @@
 # Backend map
 
-[Documentation index](../README.md) · [Architecture](architecture.md) · [Frontend](frontend.md)
+[Project map](../PROJECT_MAP.md) · [Documentation index](../README.md) · [Architecture](architecture.md) · [Frontend](frontend.md)
 
 Use route strings and function names below as search anchors. The operations service mixes original Express routes with newer Hono handlers; [registration order](architecture.md#route-registration-order-matters) determines which implementation receives a request.
+
+Ownership, imports/registrations, shared-helper consumers and representative safety/job flows rechecked on 2026-10-03. The [complete entry-point catalog](../project-map/entry-points.md) distinguishes owners from intercepted handlers; the [inventory](../project-map/inventory.md) accounts for each file. Source review does not establish live runtime correctness.
 
 ## Gateway and newer operation modules
 
@@ -122,3 +124,13 @@ These are registered near the end of `server.js`, before its `/api` JSON 404 and
 | [namecom-dns.js](../../athergrid-panel/namecom-dns.js) | `provisionNamecomDns`; shared DNS helper rather than a standalone router |
 
 For changes spanning existing and v2 APIs, check restart tracking and cache invalidation in `operations.cts` as well as the endpoint owner. For filesystem operations, follow the selected server and `resolveSafePath` usage through the handler. Test locations are mapped in the [development guide](../development.md#verification-map).
+
+## Shared relationships and verification
+
+`server.js` composes Express sessions/auth, registry/roots/RCON/software, legacy APIs and extracted modules, passing helpers to operations `register(app, d)` before old API registrations. Gateway `index.ts` calls `app.ts` `createApp` in a separate process; mounted operation modules execute inside Express.
+
+Operations creates one safety service/Task store for request-bound mutations and asynchronous backup/power/software/transfers. Java runtime is shared by creation/power and backup managed properties; releases by creation/software; extension index by original/v2 readers. These consumers define shared-fix verification scope. [Flows](../project-map/flows.md) trace boundaries.
+
+Backend owns account/session/job/task/inbox/restart JSON, encrypted SMTP/AI settings, upload policy/staging, registry and external game files; see [stored data](architecture.md#stored-data). Job acceptance (202) differs from completion/readiness. Auth/scoping and registration order must be preserved.
+
+Configured checks: operations `rtk npm run check`/`rtk npm test`; UI `rtk npm run build` then `rtk npm test`. See [specific scopes](../development.md#verification-map). Host integration needs Linux services/permissions/files/RCON/provider settings. No build/tests/live smoke/deployment ran for this map review.

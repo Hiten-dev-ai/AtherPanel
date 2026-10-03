@@ -1,12 +1,16 @@
 # Athergrid project guide
 
-File routes verified **2026-10-02**. Live evidence is in dated notes. Current checkout: `AtherPanel`; older instructions use `Athergrid`.
+Start with [docs/PROJECT_MAP.md](PROJECT_MAP.md), the stable source-navigation entry point. Navigation and file coverage reviewed **2026-10-03**; scope and verification limits are recorded there. Live evidence remains in dated notes. Current checkout: `AtherPanel`; older instructions use `Athergrid`.
 
 ## Read only what the task needs
 
 | Need | Open |
 | --- | --- |
-| Find an application or directory | [Project map](project-map.md) |
+| Find behavior, an application, or its immediate callers | [Project map](PROJECT_MAP.md) |
+| Find every file, role, owner, and classification | [Complete inventory](project-map/inventory.md) |
+| Trace startup, requests, jobs, data, and releases | [Cross-area flows](project-map/flows.md) |
+| Find exact HTTP registrations and hash routes | [Entry-point catalog](project-map/entry-points.md) |
+| Older UI, website, assets, tests, tooling, and reference boundaries | [Supporting areas](project-map/support.md) |
 | Request flow, services and data | [Panel architecture](panel/architecture.md) |
 | Change a page, layout, navigation, or shared control | [Frontend map](panel/frontend.md) |
 | Change an API, server operation, or integration | [Backend map](panel/backend.md) |
@@ -52,4 +56,4 @@ File routes verified **2026-10-02**. Live evidence is in dated notes. Current ch
 
 ## Keep this map useful
 
-Inspect mapped owners by symbol/route. Update affected owners, commands and persistence paths with implementation changes. Keep secrets and generated inventories out of maps; put live evidence in dated notes.
+Resolve behavior through `PROJECT_MAP.md`, then inspect the owner, immediate callers/consumers, and affected contracts in current source. Update affected inventory rows, routes, relationships, flows, commands, and persistence paths with implementation changes. Classify generated/dependency/runtime families explicitly; keep secret values and runtime contents out of maps. Record the scope actually checked; keep live evidence in dated notes.
