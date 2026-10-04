@@ -6,6 +6,10 @@ Source registration catalog reviewed **2026-10-03**: **138 registration entries*
 
 ## Dispatch and registration
 
+October 4 incremental update: **139 registration entries across 16 owner files**. The additional registration intercepts the existing delete URL; unique endpoint count does not increase. Tests/live evidence are in [the dated change record](../changes/2026-10-04-files-and-minekube.md).
+
+`registerFileDelete` registers alongside backup jobs before generic safety middleware. It owns its gate/checkpoint and asynchronous lifecycle after HTTP 202. Generic safety must not wrap this response or release the job's gate.
+
 `server.js` first installs parsers/session policy/static assets, then calls built `operations.cjs` before original API routes. `operations.cts` mounts task/safety/job routes on Express and a Hono router through `getRequestListener`; v2 auth/scoping runs inside that router. Backups register before generic safety middleware. Power/transfer handlers and legacy rewrite/block routes precede the final `/api/v2` bridge. Account/hardware/config/copy modules register near the end of `server.js`, before `/api` JSON 404 and older HTML fallback.
 
 Gateway `app.ts` proxies `/api/*`, serves built assets and resolves extensionless paths to SPA HTML. Its `/healthz` is separate from operations. Vite development bypasses gateway through its API proxy. Look up actual callers in the [frontend screen/API table](../panel/frontend.md#pages-and-feature-ownership) and [flows](flows.md); consumers are current pages, older public scripts, gateway, or background helpers as documented there.
@@ -38,7 +42,7 @@ Owner: [Express composition root](../../athergrid-panel/server.js). Immediate ca
 | GET | `/api/files/list` | Owned here |
 | GET | `/api/files/read` | Owned here |
 | POST | `/api/files/save` | Owned here |
-| POST | `/api/files/delete` | Owned here |
+| POST | `/api/files/delete` | Intercepted by file-delete.cts; old synchronous handler retained |
 | POST | `/api/files/create` | Owned here |
 | POST | `/api/files/move` | Owned here |
 | GET | `/api/files/download` | Owned here |
@@ -119,6 +123,14 @@ Owner: [registerConfigFields](../../athergrid-panel/config-fields.js). Immediate
 | --- | --- | --- |
 | GET | `/api/plugin-configs/fields` | Owned here |
 | POST | `/api/plugin-configs/fields` | Owned here |
+
+## athergrid-panel/ui/server/file-delete.cts
+
+Owner: [registerFileDelete](../../athergrid-panel/ui/server/file-delete.cts). Immediate registration: operations before generic safety. Consumer: Files confirmation and task polling.
+
+| Method | Path | Contract |
+| --- | --- | --- |
+| POST | `/api/files/delete` | `{ paths: string[] }` (1–500) or legacy `{ path }`; HTTP 202 and persisted `task`; one snapshot before async removal |
 
 ## athergrid-panel/file-copy.js
 

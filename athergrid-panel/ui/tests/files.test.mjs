@@ -79,6 +79,12 @@ test("HTTP uploads through the gateway accept empty files/folders, retain backup
     assert.equal((await request("/api/v2/files/upload-batch/finish", { batchId: batch.batchId }, true)).status, 200);
     assert.equal(tasks.list().find(task => task.id === batch.batchId).state, "complete");
     assert.equal(snapshots.length, 2, "folder upload retains one shared backup");
+    const conflict = await request("/api/v2/files/upload?filename=replace.txt&overwrite=0", "changed");
+    assert.equal(conflict.status, 409);
+    assert.equal(fs.readFileSync(path.join(root, "replace.txt"), "utf8"), "");
+    assert.equal(snapshots.length, 2, "rejected replacements do not take another backup");
+    assert.equal((await request("/api/v2/files/upload?filename=replace.txt&overwrite=1", "changed")).status, 200);
+    assert.equal(fs.readFileSync(path.join(root, "replace.txt"), "utf8"), "changed");
     const zip = await request("/api/v2/server-import/upload");
     assert.equal(zip.status, 400);
     assert.match(zip.error, /non-empty ZIP/);

@@ -24,6 +24,7 @@ Start with [docs/PROJECT_MAP.md](PROJECT_MAP.md), the stable source-navigation e
 | Console `/tps` results, command latency and Restarting status | [Console and status fixes](changes/2026-09-30-console-and-status.md) |
 | CoreProtect database location and retained original | [October 2 database copy](changes/2026-10-02-coreprotect-database.md) |
 | Search every server folder and upload empty files | [October 2 Files fixes](changes/2026-10-02-files-search-and-upload.md) |
+| Slow bulk deletion, upload review/retry, Minekube recognition and tunnel | [October 4 Files and Minekube fixes](changes/2026-10-04-files-and-minekube.md) |
 
 ## Most useful starting files
 

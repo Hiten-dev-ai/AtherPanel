@@ -2,11 +2,13 @@
 
 [Project map](../PROJECT_MAP.md) · [Flows](flows.md) · [Entry points](entry-points.md)
 
-Baseline: **2026-10-03**. Paths are repository-relative; rows link to actual files. All **175** accessible AtherPanel first-party files are mapped individually (170 existing tracked files; five new map documents). Initial tracked/untracked inventory was clean. Hidden/ignored traversal was checked without entering dependencies, Git internals, output, artifacts or runtime stores. Lockfiles and editable asset/config sources remain individual entries. Binary roles are established through names, metadata and consumers; their internals were not source-reviewed.
+Baseline: **2026-10-03**, with 175 files (170 existing files and five new map documents). Current incremental inventory: **178** first-party files. Paths are repository-relative; rows link to actual files. Initial tracked/untracked inventory was clean. Hidden/ignored traversal was checked without entering dependencies, Git internals, output, artifacts or runtime stores. Lockfiles and editable asset/config sources remain individual entries. Binary roles are established through names, metadata and consumers; their internals were not source-reviewed.
 
 ## Repository and documentation
 
-27 files.
+October 4 incremental coverage adds three files and updates affected owners/consumers: **178 files total**, with **139 HTTP registrations across 16 owner files**. The broader navigation baseline remains October 3.
+
+28 files.
 
 | Path | Classification | Role | Owning area | Key identifier / consumer |
 | --- | --- | --- | --- | --- |
@@ -26,6 +28,7 @@ Baseline: **2026-10-03**. Paths are repository-relative; rows link to actual fil
 | [docs/changes/2026-09-30-pixelplop-reliability.md](../../docs/changes/2026-09-30-pixelplop-reliability.md) | documentation | Dated Java/snapshot/full-backup/plugin reconciliation and recovery evidence | [Support](support.md) | historical evidence |
 | [docs/changes/2026-10-02-coreprotect-database.md](../../docs/changes/2026-10-02-coreprotect-database.md) | documentation | Dated CoreProtect database relocation/copy and retained original | [Support](support.md) | historical evidence; runtime data |
 | [docs/changes/2026-10-02-files-search-and-upload.md](../../docs/changes/2026-10-02-files-search-and-upload.md) | documentation | Dated recursive search and zero-byte upload verification | [Support](support.md) | historical evidence |
+| [docs/changes/2026-10-04-files-and-minekube.md](../../docs/changes/2026-10-04-files-and-minekube.md) | documentation | Bulk deletion, upload review, Minekube identity/tunnel and deployment evidence | [Support](support.md) | October 4 scoped verification |
 | [docs/development.md](../../docs/development.md) | documentation | Package commands, test scopes, configuration and release runbook | [Support](support.md) | all three package manifests |
 | [docs/panel/architecture.md](../../docs/panel/architecture.md) | documentation | Service/build boundaries, selection/registration and stored data | [Support](support.md) | backend/frontend maps |
 | [docs/panel/backend.md](../../docs/panel/backend.md) | documentation | Backend modules, endpoint families, mutation contracts and shared consumers | [Support](support.md) | server.js; ui/server |
@@ -87,7 +90,7 @@ Baseline: **2026-10-03**. Paths are repository-relative; rows link to actual fil
 
 ## Current panel, gateway, operations and checks
 
-89 files.
+91 files.
 
 | Path | Classification | Role | Owning area | Key identifier / consumer |
 | --- | --- | --- | --- | --- |
@@ -113,6 +116,7 @@ Baseline: **2026-10-03**. Paths are repository-relative; rows link to actual fil
 | [athergrid-panel/ui/server/creation.cts](../../athergrid-panel/ui/server/creation.cts) | source | Software version choices and dedicated server provisioning/orphan archiving | [Backend](../panel/backend.md) | registerCreation; archiveOrphanServerDir; operations; CreateServer |
 | [athergrid-panel/ui/server/extension-index.cts](../../athergrid-panel/ui/server/extension-index.cts) | source | Bounded JAR descriptor reads, streamed identity hashes and marketplace index | [Backend](../panel/backend.md) | readDescriptor; needsIndex; syncInstalledIndex; server/operations |
 | [athergrid-panel/ui/server/file-search.cts](../../athergrid-panel/ui/server/file-search.cts) | source | Bounded async selected-root relative-name/path search without symlink traversal | [Backend](../panel/backend.md) | searchFiles; operations; Files |
+| [athergrid-panel/ui/server/file-delete.cts](../../athergrid-panel/ui/server/file-delete.cts) | source | Asynchronous bulk deletion with one snapshot, gate ownership and revalidation | [Backend](../panel/backend.md) | registerFileDelete; operations; Files; Tasks |
 | [athergrid-panel/ui/server/index.ts](../../athergrid-panel/ui/server/index.ts) | source | Start and stop loopback gateway; read PORT/OPERATIONS_URL | [Backend](../panel/backend.md) | serve; createApp; app.ts |
 | [athergrid-panel/ui/server/issues.cts](../../athergrid-panel/ui/server/issues.cts) | source | Incident scan/store, redaction/classification, Gemini settings and diagnosis | [Backend](../panel/backend.md) | registerIssues; redact; classifyIncident; operations; Issues/AISettings |
 | [athergrid-panel/ui/server/java-runtime.cts](../../athergrid-panel/ui/server/java-runtime.cts) | source | Java discovery/install/pinning, managed properties and RCON startup readiness | [Backend](../panel/backend.md) | ensureJava; preparePower; waitForReady; creation/power/backups |
@@ -165,6 +169,7 @@ Baseline: **2026-10-03**. Paths are repository-relative; rows link to actual fil
 | [athergrid-panel/ui/src/types.ts](../../athergrid-panel/ui/src/types.ts) | source | Frontend account/server/file/hardware/extension/operation contract types | [Frontend](../panel/frontend.md) | feature pages; App; API responses |
 | [athergrid-panel/ui/src/ui.tsx](../../athergrid-panel/ui/src/ui.tsx) | source | Shared controls/forms/dialog/menu/toast provider and actions | [Frontend](../panel/frontend.md) | UIProvider; useUI; pages; Select; scrollLock |
 | [athergrid-panel/ui/tests/console.test.mjs](../../athergrid-panel/ui/tests/console.test.mjs) | test | v2 multiline/no-text command replies/input/error/snapshot classification | [Support](support.md) | operations.cjs; safety.cjs |
+| [athergrid-panel/ui/tests/file-delete.test.mjs](../../athergrid-panel/ui/tests/file-delete.test.mjs) | test | Immediate acceptance, shared backup, parent deduplication, invalid paths, backup failure and queue revalidation | [Support](support.md) | file-delete.cjs; safety gate; Tasks |
 | [athergrid-panel/ui/tests/creation-orphans.test.mjs](../../athergrid-panel/ui/tests/creation-orphans.test.mjs) | test | Preserve orphan deleted root outside reusable server address | [Support](support.md) | creation.cjs archiveOrphanServerDir |
 | [athergrid-panel/ui/tests/download-resume.test.mjs](../../athergrid-panel/ui/tests/download-resume.test.mjs) | test | Range-resume interrupted JAR download and full checksum verification | [Support](support.md) | releases.cjs downloadRelease |
 | [athergrid-panel/ui/tests/files.test.mjs](../../athergrid-panel/ui/tests/files.test.mjs) | test | Recursive/path-safe search and HTTP empty/mixed upload/batch/snapshot checks | [Support](support.md) | file-search.cjs; server-import.cjs; tasks.cjs |

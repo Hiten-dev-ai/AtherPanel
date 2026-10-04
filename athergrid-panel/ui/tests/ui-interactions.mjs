@@ -26,6 +26,7 @@ const fixtures = {
   ]},
   '/api/plugin-configs/modules': { modules: [] },
   '/api/v2/power/jobs': { jobs: [] },
+  '/api/v2/tasks': { items: [] },
   '/api/server/power': { success: true, message: 'Server stop queued.', job:{id:'queued-1',serverId:'test',serverName:'Survival Main',action:'stop',state:'queued',phase:'waiting',requestedAt:new Date().toISOString()} },
   '/api/v2/extensions': { items: Array.from({length:8},(_,i)=>({name:`Plugin ${i}`,filename:`plugin-${i}.jar`,enabled:true,sizeMb:2})) },
   '/api/v2/marketplace': { hits: Array.from({length:16},(_,i)=>({project_id:`plugin-${i}`,title:`Plugin ${i}`,author:'Fixture',description:'A useful server extension with a description that fits the compact tile.',downloads:123456})) },
@@ -37,6 +38,7 @@ const fixtures = {
   '/api/v2/files/search': { currentPath: '', items: ['plugins/First/config.yml', 'plugins/Second/config.yml'].map(file=>({name:'config.yml',path:file,isDirectory:false,sizeBytes:42,mtime:'2026-10-02',ext:'.yml'})) },
 };
 const apiCalls=[];
+let deletePolls=0;
 const consoleStreams=new Set();
 const http = createServer(async (req, res) => {
   const url = new URL(req.url, 'http://localhost');
@@ -50,10 +52,21 @@ const http = createServer(async (req, res) => {
       res.writeHead(200,{'Content-Type':'application/json'});
       return res.end(JSON.stringify({path:url.searchParams.get('path'),content:'enabled: true\n'}));
     }
+    if(url.pathname==='/api/files/delete'){
+      let body='';for await(const chunk of req)body+=chunk;request.body=JSON.parse(body);
+      fixtures['/api/v2/tasks'].items=[{id:'delete-fixture',state:'queued',phase:'Creating one safety backup',progress:null,detail:''}];deletePolls=0;
+      res.writeHead(202,{'Content-Type':'application/json'});return res.end(JSON.stringify({success:true,task:fixtures['/api/v2/tasks'].items[0]}));
+    }
+    if(url.pathname==='/api/v2/tasks'&&fixtures[url.pathname].items.length){
+      if(++deletePolls>=3)fixtures[url.pathname].items[0]={...fixtures[url.pathname].items[0],state:'complete',phase:'Complete',progress:100,detail:'Deleted 2 items. The safety backup is retained.'};
+    }
     if(url.pathname==='/api/files/move'||url.pathname.startsWith('/api/v2/files/upload')){
       const chunks=[];for await(const chunk of req)chunks.push(chunk);
       const body=Buffer.concat(chunks);request.bytes=body.length;
       if(req.headers['content-type']==='application/json')request.body=JSON.parse(body.toString());
+      if(url.pathname==='/api/v2/files/upload'&&url.searchParams.get('filename')==='replace.txt'&&url.searchParams.get('overwrite')==='0'){
+        res.writeHead(409,{'Content-Type':'application/json'});return res.end(JSON.stringify({error:'replace.txt already exists. Enable replacement or rename the local file.'}));
+      }
       res.writeHead(200,{'Content-Type':'application/json'});
       return res.end(JSON.stringify({success:true,batchId:'upload-fixture',sizeBytes:body.length}));
     }
@@ -123,7 +136,7 @@ try {
     for (let i = 0; i < 70; i++) { if (await evaluate(`Boolean(${expression})`)) return; await sleep(75); }
     throw new Error('Timed out: ' + expression + '\n' + await evaluate(`JSON.stringify({hash:location.hash,standalone:navigator.standalone,text:document.body.innerText.slice(0,1400),dialog:document.querySelector('dialog[open]')?.textContent})`)+'\nRecent APIs: '+JSON.stringify(apiCalls.slice(-8))+'\nRuntime errors: '+JSON.stringify(runtimeErrors));
   };
-  const clickText = text => evaluate(`[...document.querySelectorAll('button')].find(e=>e.textContent.trim()===${JSON.stringify(text)})?.click()`);
+  const clickText = text => evaluate(`[...(document.querySelector('dialog[open]') || document).querySelectorAll('button')].find(e=>e.textContent.trim()===${JSON.stringify(text)})?.click()`);
   const screenshot = async name => {
     if (!process.env.ARTIFACT_DIR) return;
     await evaluate(`document.fonts.ready.then(()=>true)`);
@@ -233,6 +246,15 @@ try {
   await screenshot('files-search-desktop');
   // A real browser FileList includes an empty file and preserves folder paths.
   await evaluate(`(()=>{const input=document.querySelector('input[webkitdirectory]'),files=new DataTransfer();for(const [name,content] of [['empty.txt',''],['normal.txt','hello']]){const file=new File([content],name);Object.defineProperty(file,'webkitRelativePath',{value:'upload-folder/nested/'+name});files.items.add(file)}input.files=files.files;input.dispatchEvent(new Event('change',{bubbles:true}))})()`);
+  await until(`document.querySelector('.upload-dialog[open]')`);
+  assert.equal(apiCalls.some(c=>c.path==='/api/v2/files/upload-batch/start'),false,'Choosing files must not start an upload');
+  assert.ok(await evaluate(`document.querySelector('.upload-destination').textContent.includes('/plugins')`));
+  assert.equal(await evaluate(`document.querySelectorAll('.upload-file-list li').length`),2);
+  await screenshot('upload-review-desktop');
+  await call('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
+  assert.ok(await evaluate(`document.querySelector('.upload-dialog').scrollWidth<=document.querySelector('.upload-dialog').clientWidth`));
+  await screenshot('upload-review-mobile');
+  await clickText('Upload');
   await until(`document.querySelector('.toast-stack')?.textContent.includes('Upload complete.')`);
   const uploads=apiCalls.filter(c=>c.path==='/api/v2/files/upload');
   assert.deepEqual(uploads.map(c=>({path:c.query.path,name:c.query.filename,bytes:c.bytes})),[
@@ -241,11 +263,31 @@ try {
   ]);
   assert.equal(apiCalls.some(c=>c.path==='/api/v2/files/upload-batch/finish'),true);
   assert.equal(apiCalls.some(c=>c.path==='/api/v2/files/upload-batch/abort'),false);
+  assert.ok(uploads.every(c=>c.query.overwrite==='0'),'Uploads protect existing files by default');
+  await clickText('Done');
   await evaluate(`document.querySelector('[aria-label="Server root"]').click()`);
   await until(`document.querySelector('.files-toolbar .search input').value==='' && document.querySelector('.file-name[title="server.properties"]')`);
+  await evaluate(`(()=>{const input=document.querySelector('input[type=file][multiple]'),files=new DataTransfer();files.items.add(new File(['changed'],'replace.txt'));input.files=files.files;input.dispatchEvent(new Event('change',{bubbles:true}))})()`);
+  await until(`document.querySelector('.upload-dialog[open]')`);await clickText('Upload');
+  await until(`document.querySelector('.upload-dialog').textContent.includes('replace.txt already exists')`);
+  assert.equal(await evaluate(`document.querySelector('.upload-dialog .upload-file-list small').textContent`),'7 B');
+  await evaluate(`document.querySelector('.upload-replace input').click()`);await clickText('Upload');
+  await until(`document.querySelector('.upload-dialog').textContent.includes('Upload complete')`);await clickText('Done');
+  assert.equal(apiCalls.filter(c=>c.path==='/api/v2/files/upload'&&c.query.filename==='replace.txt').at(-1).query.overwrite,'1');
+  await evaluate(`document.querySelector('[aria-label="Select all visible files"]').click()`);await clickText('Delete');
+  await until(`document.querySelector('dialog[open]')`);await clickText('Delete');
+  await until(`document.querySelector('.file-job')`);
+  assert.equal(apiCalls.filter(c=>c.path==='/api/files/delete').length,1,'Bulk delete uses one request');
+  assert.deepEqual(apiCalls.find(c=>c.path==='/api/files/delete').body,{paths:['plugins','server.properties']});
+  await until(`document.querySelector('.file-job').textContent.includes('Delete complete')`);
+  await screenshot('files-delete-mobile');
+  await evaluate(`location.hash='plugins?search=minekube'`);
+  fixtures['/api/v2/extensions']={items:[{name:'connect',filename:'connect-spigot.jar',enabled:true,sizeMb:59,projectId:'PuSyuNRf',modrinth:{title:'Minekube Connect',projectId:'PuSyuNRf'}}]};
+  await until(`document.querySelector('.extension-card')?.textContent.includes('Minekube Connect')`);
+  fixtures['/api/v2/extensions']={items:Array.from({length:8},(_,i)=>({name:`Plugin ${i}`,filename:`plugin-${i}.jar`,enabled:true,sizeMb:2}))};
   if (process.env.ATHERPANEL_FILES_ONLY === '1') {
     assert.deepEqual(runtimeErrors, [], 'No file-flow runtime errors');
-    console.log('PASS: nested Files search, distinct paths, edit/download/rename, empty-file folder XHR and browse restoration. Mobile/desktop, no runtime errors.');
+    console.log('PASS: search/edit/download/rename, upload review and conflict retry, empty folder files, one bulk-delete job, Minekube identity. Mobile/desktop, no runtime errors.');
   } else {
   await evaluate(`location.hash='server-settings/software'`);
   await until(`document.querySelector('.software-heading img')`);

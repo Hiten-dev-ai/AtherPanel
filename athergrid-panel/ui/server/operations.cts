@@ -20,6 +20,7 @@ import { javaStatus, preparePower, waitForReady } from "./java-runtime.cjs";
 import { registerBackups } from "./backups.cjs";
 import { readDescriptor, needsIndex, syncInstalledIndex } from "./extension-index.cjs";
 import { searchFiles } from "./file-search.cjs";
+import { registerFileDelete } from "./file-delete.cjs";
 const exec = promisify(execFile);
 
 // Adapter boundary to the established operation service. All new routes are Hono.
@@ -35,6 +36,7 @@ function register(app: any, d: any) {
     extensionCache.clear(); searchCache.clear(); softwareCache.clear(); snapshots.clear();
     mark(server, "Server backup restored");
   });
+  registerFileDelete(app, d, safety, tasks);
   registerSafety(app, { ...d, tasks }, safety);
   registerNotifications(app, d);
   const read = (file: string, fallback: any) => {
@@ -561,7 +563,7 @@ function register(app: any, d: any) {
         description,
         projectId: id,
         modrinth: {
-          title: name,
+          title: meta.title || name,
           version,
           iconUrl: meta.iconUrl || null,
           projectId: id,

@@ -51,6 +51,8 @@ Server settings categories: `identity`, `properties`, `plugin-configs`, `softwar
 
 ## Reusable UI and support files
 
+October 4 scoped Files/Extensions review: uploads open a native review dialog before any transfer, with destination, file list/size, replacement choice, progress, inline errors and retry of remaining files. Stop waits for the current file to finish. Confirmed deletions become one background job with phase/progress/error feedback and terminal reload; copy/move begins in the current browse folder. Installed-extension filtering includes marketplace title, descriptor name and filename. [Verification and deployment](../changes/2026-10-04-files-and-minekube.md) records the checks actually executed.
+
 Files search covers every selected-server folder regardless of the browsed path. Results display their server-relative paths; edit/download/rename/copy/move/delete and selection use those paths, including duplicate filenames. Clearing search restores the browsed folder; opening a folder clears search. Search limits and unreadable folders are shown explicitly. Folder uploads preserve nested paths and include zero-byte files, with progress advancing for each completed file. See [Files regression checks](../changes/2026-10-02-files-search-and-upload.md).
 
 | File | Use it for |

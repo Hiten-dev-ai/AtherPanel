@@ -207,6 +207,9 @@ export function registerServerImport(router: any, app: any, d: any,
         batch?.taskId || req.panelTaskId, true);
       const release = await safety.lock(server.id);
       try {
+        target = d.resolveSafePath(path.join(dir, name), root);
+        if (req.query.overwrite === "0" && fs.existsSync(target))
+          throw Object.assign(new Error(`${name} already exists. Enable replacement or rename the local file.`), { status: 409 });
         if (!batch) {
           const backup = tasks.begin("backup", `Backing up before file upload - ${server.name}`, server.id, "Archiving current server");
           tasks.update(backup.id, { state: "running" });
@@ -220,6 +223,8 @@ export function registerServerImport(router: any, app: any, d: any,
         if (realParent !== realRoot && !realParent.startsWith(realRoot + path.sep))
           throw new Error("The destination folder points outside the server.");
         target = d.resolveSafePath(path.join(dir, name), root);
+        if (req.query.overwrite === "0" && fs.existsSync(target))
+          throw Object.assign(new Error(`${name} already exists. Enable replacement or rename the local file.`), { status: 409 });
         if (fs.existsSync(target) && fs.lstatSync(target).isDirectory())
           throw new Error("A folder already uses that filename.");
         const old = path.join(transferDir, `${crypto.randomUUID()}.old`);

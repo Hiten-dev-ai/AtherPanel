@@ -28,14 +28,14 @@ import {
   SearchInput,
   useUI,
 } from "../ui";
-export function useDirty(dirty: boolean) {
+export function useDirty(dirty: boolean, message = "Discard your unsaved changes?") {
   useEffect(() => {
     if (!dirty) return;
     const before = (e: BeforeUnloadEvent) => {
       e.preventDefault();
     };
     const navigate = (e: Event) => {
-      if (!window.confirm("Discard your unsaved changes?")) e.preventDefault();
+      if (!window.confirm(message)) e.preventDefault();
     };
     window.addEventListener("beforeunload", before);
     window.addEventListener("panel:navigate", navigate);
@@ -43,13 +43,15 @@ export function useDirty(dirty: boolean) {
       window.removeEventListener("beforeunload", before);
       window.removeEventListener("panel:navigate", navigate);
     };
-  }, [dirty]);
+  }, [dirty, message]);
 }
 type ImportPreview = {
   root: string; files: number; unpackedBytes: number; topLevel: string[];
   skipped: string[]; sourceSoftware: string; version: string; warnings: string[];
 };
 type ImportTask = { state: "queued" | "running" | "complete" | "failed"; phase: string; detail: string; progress: number | null };
+type DeleteTask = ImportTask & { id: string };
+type UploadView = { files: globalThis.File[]; folder: boolean; destination: string; completed: number; replace: boolean; phase: string; error: string };
 function sendFile(url: string, file: globalThis.File, progress: (percent: number) => void): Promise<any> {
   return new Promise((resolve, reject) => {
     const request = new XMLHttpRequest();
@@ -87,6 +89,9 @@ export default function Files() {
     } | null>(null),
     [uploading, setUploading] = useState(false),
     [uploadProgress, setUploadProgress] = useState(0),
+    [uploadView, setUploadView] = useState<UploadView | null>(null),
+    [deleteTask, setDeleteTask] = useState<DeleteTask | null>(null),
+    [deleteError, setDeleteError] = useState(""),
     [importView, setImportView] = useState<{ token: string; preview: ImportPreview; task?: ImportTask } | null>(null),
     [importBusy, setImportBusy] = useState(false),
     [importError, setImportError] = useState("");
@@ -99,7 +104,30 @@ export default function Files() {
     upload = useRef<HTMLInputElement>(null),
     folderUpload = useRef<HTMLInputElement>(null),
     zipUpload = useRef<HTMLInputElement>(null),
+    stopUpload = useRef(false),
     { act, toast, run } = useUI();
+  useDirty(uploading, "An upload is in progress. Leave this page and interrupt it?");
+  const deleting = Boolean(deleteTask && ["queued", "running"].includes(deleteTask.state));
+  useEffect(() => {
+    if (!deleteTask || !["queued", "running"].includes(deleteTask.state)) return;
+    let active = true, polling = false;
+    const poll = async () => {
+      if (polling) return;
+      polling = true;
+      try {
+        const result = await api<{ items: DeleteTask[] }>("/api/v2/tasks");
+        const task = result.items.find(item => item.id === deleteTask.id);
+        if (active && task) {
+          setDeleteTask(task); setDeleteError("");
+          if (["complete", "failed"].includes(task.state)) void resource.reload();
+        }
+      } catch (error) { if (active) setDeleteError(`Could not refresh delete progress: ${(error as Error).message}`); }
+      finally { polling = false; }
+    };
+    void poll();
+    const timer = window.setInterval(poll, 1500);
+    return () => { active = false; window.clearInterval(timer); };
+  }, [deleteTask?.id, deleteTask?.state, resource.reload]);
   useEffect(() => {
     if (!importView?.task || !["queued", "running"].includes(importView.task.state)) return;
     const timer = window.setInterval(async () => {
@@ -163,60 +191,70 @@ export default function Files() {
     });
   }
   function remove(paths: string[]) {
+    if (deleting) return;
     act({
       title: `Delete ${paths.length === 1 ? "item" : `${paths.length} items`}?`,
       description:
-        "These files will be permanently removed from this server. Make sure you have a backup.",
+        "The panel creates one safety backup, then permanently removes the selected files in the background. Follow progress here or in Tasks.",
       danger: true,
       submit: "Delete",
       onSubmit: async () => {
-        try {
-          for (const path of paths) await mutate("/api/files/delete", { path });
-        } finally {
-          setSelected([]);
-          await resource.reload();
-        }
+        const result = await mutate<{ task: DeleteTask }>("/api/files/delete", { paths });
+        setDeleteTask(result.task); setDeleteError(""); setSelected([]);
       },
     });
   }
-  async function uploadFiles(files: globalThis.FileList | null, folder = false) {
+  function chooseUpload(files: globalThis.FileList | null, folder = false) {
     if (!files?.length) return;
+    setUploadView({ files: Array.from(files), folder, destination: path, completed: 0, replace: false, phase: "Ready to upload", error: "" });
+    setUploadProgress(0);
+    if (upload.current) upload.current.value = "";
+    if (folderUpload.current) folderUpload.current.value = "";
+  }
+  async function uploadFiles() {
+    if (!uploadView || uploading) return;
+    const view = uploadView, chosen = view.files.slice(view.completed);
+    if (!chosen.length) return;
+    const update = (changes: Partial<UploadView>) => setUploadView(current => current ? { ...current, ...changes } : current);
     setUploading(true);
     setUploadProgress(0);
+    stopUpload.current = false;
+    update({ error: "", phase: "Preparing safety backup" });
     let batchId = "";
+    let completed = view.completed;
     try {
-      const chosen = Array.from(files).filter((file) => folder ||
-        !resource.data?.items.some((item) => filePath(item) === relative(file.name)) ||
-        window.confirm(`Replace existing ${file.name}?`));
-      if (!chosen.length) return;
-      if (folder || chosen.length > 1) {
+      if (view.folder || chosen.length > 1) {
         if (chosen.length > 20_000) throw new Error("Choose no more than 20,000 files at once.");
         const batch = await mutate<{ batchId: string }>("/api/v2/files/upload-batch/start", { total: chosen.length });
         batchId = batch.batchId;
       }
-      let done = 0;
       for (const file of chosen) {
-        const relativePath = folder ? (file.webkitRelativePath || file.name).replaceAll("\\", "/") : file.name;
+        if (stopUpload.current) throw new Error("Upload stopped. Completed files are kept; you can upload the remaining files.");
+        const relativePath = view.folder ? (file.webkitRelativePath || file.name).replaceAll("\\", "/") : file.name;
         const parts = relativePath.split("/");
         const filename = parts.pop() || "";
-        const destination = [path, ...parts].filter(Boolean).join("/");
-        const parameters = new URLSearchParams({ path: destination, filename, ...(batchId ? { batchId } : {}) });
+        const destination = [view.destination, ...parts].filter(Boolean).join("/");
+        const parameters = new URLSearchParams({ path: destination, filename, overwrite: view.replace ? "1" : "0", ...(batchId ? { batchId } : {}) });
+        update({ phase: `Uploading ${completed + 1} of ${view.files.length}: ${relativePath}` });
         await sendFile(`/api/v2/files/upload?${parameters}`, file,
-          (percent) => setUploadProgress(Math.round((done + percent / 100) / chosen.length * 100)));
-        done++;
-        setUploadProgress(Math.round(done / chosen.length * 100));
+          (percent) => {
+            setUploadProgress(Math.round((completed + percent / 100) / view.files.length * 100));
+            if (percent === 100) update({ phase: `Saving ${relativePath}${batchId ? "" : " and creating its safety backup"}` });
+          });
+        completed++;
+        update({ completed });
+        setUploadProgress(Math.round(completed / view.files.length * 100));
       }
+      update({ phase: "Finalizing upload" });
       if (batchId) await mutate("/api/v2/files/upload-batch/finish", { batchId });
+      update({ phase: "Upload complete" });
       toast("Upload complete.");
     } catch (e) {
       if (batchId) await mutate("/api/v2/files/upload-batch/abort", { batchId }).catch(() => {});
-      toast((e as Error).message, "error");
+      update({ phase: "Upload paused", error: (e as Error).message });
     } finally {
       setUploading(false);
-      setUploadProgress(0);
       await resource.reload();
-      if (upload.current) upload.current.value = "";
-      if (folderUpload.current) folderUpload.current.value = "";
     }
   }
   async function uploadServerZip(files: globalThis.FileList | null) {
@@ -237,14 +275,14 @@ export default function Files() {
           multiple
           ref={upload}
           hidden
-          onChange={(e) => void uploadFiles(e.target.files)}
+          onChange={(e) => chooseUpload(e.target.files)}
         />
         <input
           type="file"
           ref={folderUpload}
           hidden
           {...{ webkitdirectory: "", directory: "" }}
-          onChange={(e) => void uploadFiles(e.target.files, true)}
+          onChange={(e) => chooseUpload(e.target.files, true)}
         />
         <input
           type="file"
@@ -254,6 +292,14 @@ export default function Files() {
           onChange={(e) => void uploadServerZip(e.target.files)}
         />
       <ErrorBox error={resource.error} retry={resource.reload} />
+      {deleteTask && <div className="file-job" role="status">
+        <strong>{deleteTask.state === "complete" ? "Delete complete" : deleteTask.state === "failed" ? "Delete failed" : deleteTask.phase}</strong>
+        {deleting && <progress max={100} value={deleteTask.progress ?? undefined} aria-label="Delete progress" />}
+        {deleteTask.detail && <p>{deleteTask.detail}</p>}
+        <ErrorBox error={deleteError} />
+        <p className="muted">This job also appears in the notification center under Tasks.</p>
+        {!deleting && <Button kind="quiet" onClick={() => { setDeleteTask(null); setDeleteError(""); }}>Dismiss</Button>}
+      </div>}
       <Card className={`file-manager${searching ? " file-search" : ""}`}>
         <div className="files-toolbar">
           <IconButton
@@ -348,7 +394,7 @@ export default function Files() {
             >
               Move
             </Button>
-            <Button kind="danger quiet" onClick={() => remove(selected)}>
+            <Button kind="danger quiet" disabled={deleting} onClick={() => remove(selected)}>
               Delete
             </Button>
             <Button kind="quiet" onClick={() => setSelected([])}>
@@ -467,6 +513,7 @@ export default function Files() {
                 </button>
                 <button
                   className="danger-text"
+                  disabled={deleting}
                   onClick={() => remove([filePath(f)])}
                 >
                   Delete
@@ -499,6 +546,7 @@ export default function Files() {
       {transfer && (
         <Transfer
           {...transfer}
+          initialPath={path}
           close={() => setTransfer(null)}
           done={() => {
             setSelected([]);
@@ -506,6 +554,33 @@ export default function Files() {
           }}
         />
       )}
+      {uploadView && <Modal title="Upload files" close={() => setUploadView(null)} busy={uploading} className="upload-dialog">
+        <div className="modal-body">
+          <p className="upload-destination">Destination: <strong>/{uploadView.destination || ""}</strong></p>
+          <p>{uploadView.files.length} files · {bytes(uploadView.files.reduce((total, file) => total + file.size, 0))} · {uploadView.completed} uploaded</p>
+          <ul className="upload-file-list" aria-label="Files to upload">
+            {uploadView.files.slice(0, 100).map((file, index) => <li key={index}>
+              <span>{uploadView.folder ? file.webkitRelativePath || file.name : file.name}</span>
+              <small>{index < uploadView.completed ? "Uploaded" : bytes(file.size)}</small>
+            </li>)}
+          </ul>
+          {uploadView.files.length > 100 && <p className="muted">And {uploadView.files.length - 100} more files.</p>}
+          {uploadView.completed < uploadView.files.length && <label className="upload-replace">
+            <input type="checkbox" checked={uploadView.replace} disabled={uploading} onChange={e => setUploadView(current => current ? { ...current, replace: e.target.checked } : current)} />
+            Replace files with the same name
+          </label>}
+          <p className="muted">Existing files are protected unless replacement is enabled. A safety backup is created before changes. Folders retain their structure.</p>
+          <div className="import-progress" role="status">
+            <strong>{uploadView.phase}</strong>
+            {uploading && <progress max={100} value={uploadView.phase === "Preparing safety backup" ? undefined : uploadProgress} aria-label="Upload progress" />}
+          </div>
+          <ErrorBox error={uploadView.error} />
+        </div>
+        <div className="modal-footer">
+          {uploading ? <Button onClick={() => { stopUpload.current = true; setUploadView(current => current ? { ...current, phase: "Stopping after the current file" } : current); }} disabled={stopUpload.current}>Stop after current file</Button> : <Button onClick={() => setUploadView(null)}>{uploadView.completed === uploadView.files.length ? "Done" : "Cancel"}</Button>}
+          {uploadView.completed < uploadView.files.length && <Button kind="primary" busy={uploading} onClick={() => void uploadFiles()}>{uploadView.completed ? "Upload remaining files" : "Upload"}</Button>}
+        </div>
+      </Modal>}
       {importView && <Modal title="Import server ZIP" close={() => setImportView(null)} busy={importBusy}>
         <div className="modal-body server-import-preview">
           <p><strong>{importView.preview.sourceSoftware} {importView.preview.version}</strong> · {importView.preview.files} files · {bytes(importView.preview.unpackedBytes)} extracted</p>
@@ -598,16 +673,17 @@ export function TextEditor({
 function Transfer({
   mode,
   items,
+  initialPath,
   close,
   done,
 }: {
   mode: "copy" | "move";
   items: string[];
+  initialPath: string;
   close: () => void;
   done: () => void;
 }) {
-  const initial = new URLSearchParams(location.hash.split("?")[1]);
-  const [path, setPath] = useState(initial.get("path") || ""),
+  const [path, setPath] = useState(initialPath),
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
   const resource = useResource<FileList>(

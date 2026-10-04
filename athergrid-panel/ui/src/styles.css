@@ -4940,6 +4940,19 @@ dialog:has(.editor-body) .modal-footer {
 .server-import-preview code { font-size: 0.9em; }
 .import-progress { border: 1px solid var(--border); background: var(--surface-raised); border-radius: 12px; padding: 14px; }
 .import-progress strong { font-size: 13px; }
+.file-job { margin-bottom: 16px; padding: 16px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-raised); }
+.file-job p { margin: 8px 0; overflow-wrap: anywhere; }
+.file-job progress { display: block; width: 100%; height: 8px; margin-top: 12px; accent-color: var(--accent); }
+.upload-destination { overflow-wrap: anywhere; }
+.upload-file-list { list-style: none; padding: 0; margin: 16px 0; max-height: 240px; overflow: auto; border-block: 1px solid var(--border); }
+.upload-file-list li { display: flex; align-items: baseline; gap: 16px; padding: 10px 0; border-bottom: 1px solid var(--border); }
+.upload-file-list li:last-child { border-bottom: 0; }
+.upload-file-list span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.upload-file-list small { flex-shrink: 0; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.upload-replace { display: flex; align-items: center; gap: 10px; margin: 16px 0; cursor: pointer; }
+.upload-replace input { flex-shrink: 0; width: 18px; height: 18px; accent-color: var(--accent); }
+.upload-dialog .import-progress { overflow-wrap: anywhere; }
+.upload-dialog .modal-footer { flex-wrap: wrap; }
 .notification-day { color: var(--text-muted); font-size: 11px; font-weight: 600; margin: 24px 0 12px; }
 .notification-entry { display: flex; gap: 12px; padding: 16px 0; border-bottom: 1px solid var(--border); }
 .notification-kind { display: grid; place-items: center; width: 32px; height: 32px; flex-shrink: 0; border-radius: 10px; color: var(--text-muted); background: var(--surface-raised); }

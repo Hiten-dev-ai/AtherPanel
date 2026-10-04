@@ -81,7 +81,7 @@ function ExtensionManager({ server }: { server?: Server }) {
     return () => clearTimeout(timer);
   }, [query]);
   const items = (resource.data?.items || []).filter((p) =>
-    `${p.modrinth?.title || p.name} ${p.filename}`
+    `${p.modrinth?.title || ""} ${p.name} ${p.filename}`
       .toLowerCase()
       .includes(query.toLowerCase()),
   );

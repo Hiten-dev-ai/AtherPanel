@@ -1,16 +1,21 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync, readFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync, readFileSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { createRequire } from 'node:module';
+import AdmZip from 'adm-zip';
 const require=createRequire(import.meta.url),express=require('../../node_modules/express'),register=require('../dist-server/operations.cjs');
 test('Native Hono adapter preserves auth, parsed JSON, identity and stopped-server command restrictions',async()=>{
  const root=mkdtempSync(path.join(tmpdir(),'atherpanel-adapter-')),server={id:'fixture',name:'Fixture',dir:path.join(root,'minecraft'),serviceName:'fixture'};
  mkdirSync(server.dir);writeFileSync(path.join(server.dir,'server.properties'),'motd=Original\n');
+ mkdirSync(path.join(server.dir,'plugins'));
+ const jar=new AdmZip();jar.addFile('plugin.yml',Buffer.from('name: connect\nversion: 0.15.16\n'));writeFileSync(path.join(server.dir,'plugins/connect-spigot.jar'),jar.toBuffer());
+ const stat=statSync(path.join(server.dir,'plugins/connect-spigot.jar'));
+ const installed={updatedAt:new Date().toISOString(),byFilename:{'connect-spigot.jar':{title:'Minekube Connect',projectId:'PuSyuNRf',sha1:'fixture',lookupAt:new Date().toISOString(),sizeBytes:stat.size,mtimeMs:stat.mtimeMs,ctimeMs:stat.ctimeMs}}};
  const user={id:'fixture-user',username:'fixture',role:'Admin'},app=express();app.use(express.json());
  const accounts={current:req=>req.headers['x-fixture-auth']==='yes'?user:null};
- register(app,{panelDir:root,accounts,getServerContext:()=>server,getServersRegistry:()=>[server],saveServersRegistry:()=>{},getServerDir:()=>server.dir,resolveSafePath:(relative,base)=>path.resolve(base,relative),isBlockedPath:()=>false,isMinecraftRunning:async()=>false,loadInstalledIndex:()=>({}),requireAuth:(_req,_res,next)=>next()});
+ register(app,{panelDir:root,accounts,getServerContext:()=>server,getServersRegistry:()=>[server],saveServersRegistry:()=>{},getServerDir:()=>server.dir,resolveSafePath:(relative,base)=>path.resolve(base,relative),isBlockedPath:()=>false,isMinecraftRunning:async()=>false,loadInstalledIndex:()=>installed,requireAuth:(_req,_res,next)=>next()});
  const listener=app.listen(0,'127.0.0.1');await new Promise(resolve=>listener.once('listening',resolve));
  const base=`http://127.0.0.1:${listener.address().port}`,headers={'x-fixture-auth':'yes','x-server-id':'fixture','Content-Type':'application/json'};
  try{
@@ -21,6 +26,10 @@ test('Native Hono adapter preserves auth, parsed JSON, identity and stopped-serv
   assert.equal(files.status,200);
   assert.deepEqual((await files.json()).items.map(item=>item.path),['server.properties']);
   assert.equal((await fetch(base+'/api/v2/files/search?q='+ 'x'.repeat(257),{headers})).status,400);
+  const extensions=await (await fetch(base+'/api/v2/extensions',{headers})).json();
+  assert.equal(extensions.items[0].name,'connect');
+  assert.equal(extensions.items[0].modrinth.title,'Minekube Connect');
+  assert.equal(extensions.items[0].projectId,'PuSyuNRf');
   const result=await fetch(base+'/api/v2/identity',{method:'PATCH',headers,body:JSON.stringify({motd:'Updated fixture'})});assert.equal(result.status,200,await result.text());
   assert.equal(readFileSync(path.join(server.dir,'server.properties'),'utf8'),'motd=Updated fixture\n');
   assert.equal((await fetch(base+'/api/v2/console/command',{method:'POST',headers,body:JSON.stringify({command:'list'})})).status,409);

@@ -39,6 +39,8 @@ Reliable incremental safety snapshots require `rsync` on the Linux host; absence
 
 Useful test files:
 
+- [ui/tests/file-delete.test.mjs](../athergrid-panel/ui/tests/file-delete.test.mjs): immediate HTTP 202 during a pending backup, one snapshot for bulk/overlapping selections, invalid input/auth/server rejection, backup failure and revalidation after queueing.
+
 - [ui/tests/files.test.mjs](../athergrid-panel/ui/tests/files.test.mjs): recursive search, duplicate filenames, empty files, symlink containment, explicit search limits, and real HTTP empty/mixed folder uploads with backup and ZIP rejection checks.
 - [ui/tests/server-import.test.mjs](../athergrid-panel/ui/tests/server-import.test.mjs): bounded ZIP inspection, unsafe paths/entries and matching server-JAR import validation.
 
